@@ -186,3 +186,25 @@ def test_tg_bot_reremix_and_incoming_message():
     parsed_fwd = parse_incoming_message(fwd_msg)
     assert parsed_fwd is not None
     assert parsed_fwd["sourcePlatform"] == "telegram"
+
+
+def test_collector_keyword_normalization_and_filtering():
+    from apps.ghostops.collectors import (
+        NormalizedMaterial,
+        filter_materials_by_keywords,
+        normalize_keywords,
+    )
+
+    kws = normalize_keywords("AI, Agent，开源\nAI")
+    assert kws == ["AI", "Agent", "开源"]
+
+    items = [
+        NormalizedMaterial(
+            source_platform="telegram", source_url="", raw_text="全新 AI Agent 框架发布"
+        ),
+        NormalizedMaterial(source_platform="telegram", source_url="", raw_text="AI 抽奖广告推广"),
+        NormalizedMaterial(source_platform="telegram", source_url="", raw_text="今天天气真不错"),
+    ]
+    matched = filter_materials_by_keywords(items, keywords=kws, exclude_keywords=["广告"])
+    assert len(matched) == 1
+    assert "框架发布" in matched[0].raw_text

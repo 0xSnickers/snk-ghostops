@@ -109,6 +109,45 @@ def collect_rss_feed(
     )
 
 
+def normalize_keywords(raw: object) -> list[str]:
+    """Normalize a list or comma/newline-delimited string into clean keywords."""
+    if not raw:
+        return []
+    if isinstance(raw, str):
+        parts = re.split(r"[,，\n]+", raw)
+    elif isinstance(raw, (list, tuple, set)):
+        parts = [str(item) for item in raw]
+    else:
+        return []
+    seen: list[str] = []
+    for part in parts:
+        kw = part.strip()
+        if kw and kw.lower() not in {s.lower() for s in seen}:
+            seen.append(kw)
+    return seen
+
+
+def filter_materials_by_keywords(
+    items: list[NormalizedMaterial],
+    keywords: list[str] | None = None,
+    exclude_keywords: list[str] | None = None,
+) -> list[NormalizedMaterial]:
+    """Keep items matching any include keyword (if set) and none of exclude keywords."""
+    inc = [k.lower() for k in (keywords or []) if k.strip()]
+    exc = [k.lower() for k in (exclude_keywords or []) if k.strip()]
+    if not inc and not exc:
+        return items
+    filtered: list[NormalizedMaterial] = []
+    for item in items:
+        haystack = f"{item.raw_text} {item.source_url}".lower()
+        if inc and not any(k in haystack for k in inc):
+            continue
+        if exc and any(k in haystack for k in exc):
+            continue
+        filtered.append(item)
+    return filtered
+
+
 def _count_reactions(message) -> int:
     reactions = getattr(message, "reactions", None)
     results = getattr(reactions, "results", None) if reactions else None
@@ -118,7 +157,12 @@ def _count_reactions(message) -> int:
 
 
 async def _fetch_telegram_messages(
-    identifier: str, *, limit: int = 20, min_heat_score: float = 0.0
+    identifier: str,
+    *,
+    limit: int = 20,
+    min_heat_score: float = 0.0,
+    keywords: list[str] | None = None,
+    exclude_keywords: list[str] | None = None,
 ) -> list[NormalizedMaterial]:
     try:
         from telethon import TelegramClient  # type: ignore
@@ -137,38 +181,68 @@ async def _fetch_telegram_messages(
         )
 
     collected: list[NormalizedMaterial] = []
-    clean_id = identifier.strip()
+    seen_ids: set[int | str] = set()
+    clean_id = re.sub(r"^https?://t\.me/", "", identifier.strip()).strip("/")
     channel_slug = clean_id.lstrip("@")
+    search_terms = keywords if keywords else [None]
+    per_term_limit = max(1, limit)
+
     async with TelegramClient(session_path, int(api_id_raw), api_hash) as client:
-        async for message in client.iter_messages(clean_id, limit=max(1, limit)):
-            text = (getattr(message, "message", None) or "").strip()
-            if not text:
-                continue
-            views = int(getattr(message, "views", 0) or 0)
-            forwards = int(getattr(message, "forwards", 0) or 0)
-            reactions = _count_reactions(message)
-            heat = compute_telegram_heat_score(views, forwards, reactions)
-            if heat < min_heat_score:
-                continue
-            msg_id = getattr(message, "id", "")
-            url = f"https://t.me/{channel_slug}/{msg_id}" if channel_slug and msg_id else ""
-            collected.append(
-                NormalizedMaterial(
-                    source_platform="telegram",
-                    source_url=url,
-                    raw_text=text[:2000],
-                    heat_score=heat,
+        for term in search_terms:
+            iter_kwargs: dict = {"limit": per_term_limit}
+            if term:
+                iter_kwargs["search"] = term
+            async for message in client.iter_messages(clean_id, **iter_kwargs):
+                msg_id = getattr(message, "id", "")
+                if msg_id and msg_id in seen_ids:
+                    continue
+                text = (getattr(message, "message", None) or "").strip()
+                if not text:
+                    continue
+                views = int(getattr(message, "views", 0) or 0)
+                forwards = int(getattr(message, "forwards", 0) or 0)
+                reactions = _count_reactions(message)
+                heat = compute_telegram_heat_score(views, forwards, reactions)
+                if heat < min_heat_score:
+                    continue
+                if msg_id:
+                    seen_ids.add(msg_id)
+                url = f"https://t.me/{channel_slug}/{msg_id}" if channel_slug and msg_id else ""
+                collected.append(
+                    NormalizedMaterial(
+                        source_platform="telegram",
+                        source_url=url,
+                        raw_text=text[:2000],
+                        heat_score=heat,
+                    )
                 )
-            )
-    return collected
+                if len(collected) >= per_term_limit:
+                    break
+            if len(collected) >= per_term_limit:
+                break
+
+    return filter_materials_by_keywords(
+        collected, keywords=keywords, exclude_keywords=exclude_keywords
+    )
 
 
 def collect_telegram_channel(
-    identifier: str, *, limit: int = 20, min_heat_score: float = 0.0
+    identifier: str,
+    *,
+    limit: int = 20,
+    min_heat_score: float = 0.0,
+    keywords: list[str] | None = None,
+    exclude_keywords: list[str] | None = None,
 ) -> list[NormalizedMaterial]:
-    """Collect trending posts from a Telegram channel via Telethon MTProto."""
+    """Collect trending or keyword-matched posts from a Telegram channel via Telethon MTProto."""
     return asyncio.run(
-        _fetch_telegram_messages(identifier, limit=limit, min_heat_score=min_heat_score)
+        _fetch_telegram_messages(
+            identifier,
+            limit=limit,
+            min_heat_score=min_heat_score,
+            keywords=keywords,
+            exclude_keywords=exclude_keywords,
+        )
     )
 
 
@@ -178,22 +252,36 @@ def collect_from_source(
     """Dispatch collection to the appropriate platform adapter."""
     cfg = config or {}
     limit = int(cfg.get("limit", 20))
+    keywords = normalize_keywords(cfg.get("keywords"))
+    exclude_keywords = normalize_keywords(cfg.get("excludeKeywords"))
     platform = (source_platform or "").strip().lower()
 
     if platform == "manual":
         return []
     if platform == "rss":
-        return collect_rss_feed(identifier, limit=limit)
+        return filter_materials_by_keywords(
+            collect_rss_feed(identifier, limit=limit),
+            keywords=keywords,
+            exclude_keywords=exclude_keywords,
+        )
     if platform == "telegram":
         min_heat = float(cfg.get("minHeatScore", 0.0))
-        return collect_telegram_channel(identifier, limit=limit, min_heat_score=min_heat)
+        return collect_telegram_channel(
+            identifier,
+            limit=limit,
+            min_heat_score=min_heat,
+            keywords=keywords,
+            exclude_keywords=exclude_keywords,
+        )
     if platform == "xiaohongshu":
         rss_url = str(cfg.get("rssUrl", "")).strip()
         if rss_url:
             items = collect_rss_feed(rss_url, limit=limit)
             for item in items:
                 item.source_platform = "xiaohongshu"
-            return items
+            return filter_materials_by_keywords(
+                items, keywords=keywords, exclude_keywords=exclude_keywords
+            )
         raise NotImplementedError(
             f"Xiaohongshu direct scraping for '{identifier}' is disabled by default "
             "to avoid account bans. "

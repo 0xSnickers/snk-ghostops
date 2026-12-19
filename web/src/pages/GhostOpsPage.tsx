@@ -157,9 +157,12 @@ export function GhostOpsPage() {
 
   const [newSourceName, setNewSourceName] = useState('');
   const [newSourcePlatform, setNewSourcePlatform] = useState<'telegram' | 'xiaohongshu' | 'rss'>(
-    'rss',
+    'telegram',
   );
   const [newSourceIdentifier, setNewSourceIdentifier] = useState('');
+  const [newSourceKeywords, setNewSourceKeywords] = useState('');
+  const [newSourceExcludeKeywords, setNewSourceExcludeKeywords] = useState('');
+  const [newSourceMinHeat, setNewSourceMinHeat] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -294,9 +297,29 @@ export function GhostOpsPage() {
     }
   };
 
+  const parseKeywordsInput = (raw: string): string[] =>
+    raw
+      .split(/[,，\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
   const handleAddSource = async () => {
     if (!newSourceName.trim() || !newSourceIdentifier.trim()) return;
     setError(null);
+    const keywords = parseKeywordsInput(newSourceKeywords);
+    const excludeKeywords = parseKeywordsInput(newSourceExcludeKeywords);
+    const configJson: Record<string, unknown> = {};
+    if (keywords.length > 0) configJson.keywords = keywords;
+    if (excludeKeywords.length > 0) configJson.excludeKeywords = excludeKeywords;
+    if (newSourcePlatform === 'telegram' && newSourceMinHeat.trim()) {
+      const parsedHeat = Number(newSourceMinHeat);
+      if (!Number.isNaN(parsedHeat) && parsedHeat > 0) {
+        configJson.minHeatScore = parsedHeat;
+      }
+    }
+    if (newSourcePlatform === 'xiaohongshu' && newSourceIdentifier.trim().startsWith('http')) {
+      configJson.rssUrl = newSourceIdentifier.trim();
+    }
     try {
       await createSource({
         name: newSourceName.trim(),
@@ -304,13 +327,13 @@ export function GhostOpsPage() {
         sourceType: newSourcePlatform === 'rss' ? 'feed' : 'channel',
         identifier: newSourceIdentifier.trim(),
         enabled: true,
-        configJson:
-          newSourcePlatform === 'xiaohongshu' && newSourceIdentifier.startsWith('http')
-            ? { rssUrl: newSourceIdentifier.trim() }
-            : {},
+        configJson,
       });
       setNewSourceName('');
       setNewSourceIdentifier('');
+      setNewSourceKeywords('');
+      setNewSourceExcludeKeywords('');
+      setNewSourceMinHeat('');
       setShowAddSource(false);
       await refresh();
     } catch (err) {
@@ -742,7 +765,7 @@ export function GhostOpsPage() {
               <div className="grid gap-3 md:grid-cols-4">
                 <input
                   className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                  placeholder="采集源名称"
+                  placeholder="采集源名称（如：AI 快讯频道）"
                   value={newSourceName}
                   onChange={(e) => setNewSourceName(e.target.value)}
                 />
@@ -753,16 +776,56 @@ export function GhostOpsPage() {
                     setNewSourcePlatform(e.target.value as 'telegram' | 'xiaohongshu' | 'rss')
                   }
                 >
+                  <option value="telegram">Telegram 频道 + 关键词</option>
                   <option value="rss">RSS / RSSHub</option>
-                  <option value="telegram">Telegram 频道</option>
                   <option value="xiaohongshu">小红书 (RSSHub URL)</option>
                 </select>
                 <input
                   className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none md:col-span-2"
-                  placeholder="频道 @username 或 RSS Feed URL"
+                  placeholder={
+                    newSourcePlatform === 'telegram'
+                      ? 'Telegram 频道 @username 或 https://t.me/xxx'
+                      : newSourcePlatform === 'xiaohongshu'
+                        ? '小红书 RSSHub 订阅 URL'
+                        : 'RSS / RSSHub Feed URL'
+                  }
                   value={newSourceIdentifier}
                   onChange={(e) => setNewSourceIdentifier(e.target.value)}
                 />
+              </div>
+              <div className="grid gap-3 md:grid-cols-4">
+                <input
+                  className={`rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none ${
+                    newSourcePlatform === 'telegram' ? 'md:col-span-2' : 'md:col-span-2'
+                  }`}
+                  placeholder={
+                    newSourcePlatform === 'telegram'
+                      ? '搜索关键词（逗号分隔，如：AI, Agent, 开源；留空则拉最新消息）'
+                      : '筛选关键词（可选，逗号分隔，如：AI, 效率工具）'
+                  }
+                  value={newSourceKeywords}
+                  onChange={(e) => setNewSourceKeywords(e.target.value)}
+                />
+                <input
+                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                  placeholder="排除词（可选，如：广告, 抽奖）"
+                  value={newSourceExcludeKeywords}
+                  onChange={(e) => setNewSourceExcludeKeywords(e.target.value)}
+                />
+                {newSourcePlatform === 'telegram' ? (
+                  <input
+                    type="number"
+                    min={0}
+                    className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                    placeholder="最低热度分（可选，默认 0）"
+                    value={newSourceMinHeat}
+                    onChange={(e) => setNewSourceMinHeat(e.target.value)}
+                  />
+                ) : (
+                  <div className="hidden md:flex items-center text-[11px] text-[var(--ghostops-ink-muted)] px-1">
+                    命中任意关键词即入池
+                  </div>
+                )}
               </div>
               <div className="flex justify-end gap-2">
                 <button
@@ -1191,28 +1254,64 @@ export function GhostOpsPage() {
                     暂未配置采集源，点击右上角 <strong>新增采集源</strong> 添加 RSS 或 Telegram 频道。
                   </div>
                 ) : (
-                  sources.map((src, idx) => (
-                    <div
-                      key={src.id ?? idx}
-                      className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between gap-4"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
-                          {src.name || '未命名采集源'}
-                        </p>
-                        <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
-                          {src.platform ?? 'rss'} · {src.identifier ?? ''}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleCollectSource(src.id)}
-                        className="shrink-0 rounded-lg border border-primary/35 px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
+                  sources.map((src, idx) => {
+                    const cfg = (src.configJson ?? {}) as Record<string, unknown>;
+                    const kws = Array.isArray(cfg.keywords)
+                      ? cfg.keywords.map((k) => String(k))
+                      : [];
+                    const exKws = Array.isArray(cfg.excludeKeywords)
+                      ? cfg.excludeKeywords.map((k) => String(k))
+                      : [];
+                    const minHeat =
+                      typeof cfg.minHeatScore === 'number' && cfg.minHeatScore > 0
+                        ? cfg.minHeatScore
+                        : null;
+                    return (
+                      <div
+                        key={src.id ?? idx}
+                        className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between gap-4"
                       >
-                        立即采集
-                      </button>
-                    </div>
-                  ))
+                        <div className="min-w-0 space-y-1.5">
+                          <div>
+                            <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
+                              {src.name || '未命名采集源'}
+                            </p>
+                            <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
+                              {src.platform ?? 'rss'} · {src.identifier ?? ''}
+                              {minHeat ? ` · 最低热度 ${minHeat}` : ''}
+                            </p>
+                          </div>
+                          {kws.length > 0 || exKws.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {kws.map((kw) => (
+                                <span
+                                  key={`kw-${kw}`}
+                                  className="rounded-md bg-[var(--ghostops-pill)] px-2 py-0.5 text-[11px] font-medium text-primary"
+                                >
+                                  关键词: {kw}
+                                </span>
+                              ))}
+                              {exKws.map((kw) => (
+                                <span
+                                  key={`ex-${kw}`}
+                                  className="rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-[#F27474]"
+                                >
+                                  排除: {kw}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleCollectSource(src.id)}
+                          className="shrink-0 rounded-lg border border-primary/35 px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
+                        >
+                          立即采集
+                        </button>
+                      </div>
+                    );
+                  })
                 )}
               </div>
             ) : null}
