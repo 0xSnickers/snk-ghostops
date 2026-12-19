@@ -1,12 +1,12 @@
 """Pluggable publisher adapters for social channels (safe dry-run default)."""
 
-from dataclasses import dataclass
 import json
 import os
 import random
 import time
 import urllib.request
 import uuid
+from dataclasses import dataclass
 
 
 @dataclass
@@ -74,12 +74,15 @@ def publish_draft(
                 lo, hi = cta_delay_range
                 if hi > 0:
                     time.sleep(random.randint(max(0, lo), max(lo, hi)))
-                reply_id = _post_x_v2_tweet(first_comment_cta.strip(), user_token, reply_to_id=tweet_id)
+                reply_id = _post_x_v2_tweet(
+                    first_comment_cta.strip(), user_token, reply_to_id=tweet_id
+                )
                 detail += f", first_comment_id={reply_id}"
             else:
                 detail += ", first_comment_deferred=True"
         return PublishResult(success=True, external_post_id=tweet_id, mode="live", detail=detail)
 
     raise NotImplementedError(
-        f"Live publisher for platform '{platform}' is not configured yet. Use mode='dry_run' for testing."
+        f"Live publisher for platform '{platform}' is not configured yet. "
+        "Use mode='dry_run' for testing."
     )

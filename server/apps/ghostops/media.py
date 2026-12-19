@@ -1,8 +1,8 @@
 """Media preprocessing pipeline for images (Pillow) and videos (FFmpeg)."""
 
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 
 def build_video_transcode_cmd(
@@ -55,7 +55,8 @@ def process_image_strip_exif(input_path: str, output_path: str, *, quality: int 
         from PIL import Image  # type: ignore
     except ImportError as exc:
         raise RuntimeError(
-            "Pillow is not installed. Run `uv add pillow` (or `pip install pillow`) for image processing."
+            "Pillow is not installed. Run `uv add pillow` "
+            "(or `pip install pillow`) for image processing."
         ) from exc
 
     src = Path(input_path)
@@ -67,9 +68,7 @@ def process_image_strip_exif(input_path: str, output_path: str, *, quality: int 
     return str(dst)
 
 
-def extract_video_keyframes(
-    input_path: str, output_dir: str, *, count: int = 3
-) -> list[str]:
+def extract_video_keyframes(input_path: str, output_dir: str, *, count: int = 3) -> list[str]:
     """Extract evenly spaced keyframes from a video for multimodal AI CLI understanding."""
     if not shutil.which("ffmpeg"):
         raise RuntimeError("ffmpeg binary not found in PATH.")
@@ -83,7 +82,7 @@ def extract_video_keyframes(
         "-i",
         input_path,
         "-vf",
-        f"fps=1/5,scale=1024:-1",
+        "fps=1/5,scale=1024:-1",
         "-frames:v",
         str(max(1, count)),
         pattern,

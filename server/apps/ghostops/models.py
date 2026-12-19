@@ -122,9 +122,7 @@ class PostDraft(models.Model):
     material = models.ForeignKey(
         Material, on_delete=models.SET_NULL, null=True, blank=True, related_name="drafts"
     )
-    channel = models.ForeignKey(
-        ChannelAccount, on_delete=models.CASCADE, related_name="drafts"
-    )
+    channel = models.ForeignKey(ChannelAccount, on_delete=models.CASCADE, related_name="drafts")
     style = models.ForeignKey(
         StyleProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="drafts"
     )

@@ -1,7 +1,9 @@
 import uuid
 
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny  # TODO: restore IsAuthenticated after UI verification
+from rest_framework.permissions import (
+    AllowAny,  # TODO: restore IsAuthenticated after UI verification
+)
 from rest_framework.views import APIView
 
 from apps.core.responses import ok, page_result
@@ -66,7 +68,11 @@ class MaterialListView(APIView):
         items, total = services.list_materials(
             query["page"], query["limit"], query["status"], query["platform"]
         )
-        return ok(page_result(MaterialSerializer(items, many=True).data, total, query["page"], query["limit"]))
+        return ok(
+            page_result(
+                MaterialSerializer(items, many=True).data, total, query["page"], query["limit"]
+            )
+        )
 
     def post(self, request):
         material = services.create_material(_validated(CreateMaterialSerializer, request.data))
@@ -127,14 +133,20 @@ class DraftListView(APIView):
         items, total = services.list_drafts(
             query["page"], query["limit"], query["status"], query.get("channelId")
         )
-        return ok(page_result(PostDraftSerializer(items, many=True).data, total, query["page"], query["limit"]))
+        return ok(
+            page_result(
+                PostDraftSerializer(items, many=True).data, total, query["page"], query["limit"]
+            )
+        )
 
 
 class DraftDetailView(APIView):
     permission_classes = [AllowAny]
 
     def patch(self, request, draft_id: str):
-        draft = services.update_draft(_parse_id(draft_id), _validated(UpdateDraftSerializer, request.data))
+        draft = services.update_draft(
+            _parse_id(draft_id), _validated(UpdateDraftSerializer, request.data)
+        )
         return ok(PostDraftSerializer(draft).data)
 
 
@@ -160,7 +172,9 @@ class DraftPublishView(APIView):
 
     def post(self, request, draft_id: str):
         payload = _validated(PublishDraftSerializer, request.data or {})
-        draft = services.publish_single_draft(_parse_id(draft_id), mode=payload.get("mode", "dry_run"))
+        draft = services.publish_single_draft(
+            _parse_id(draft_id), mode=payload.get("mode", "dry_run")
+        )
         return ok(PostDraftSerializer(draft).data)
 
 
@@ -169,7 +183,12 @@ class RunDueSchedulerView(APIView):
 
     def post(self, request):
         published = services.run_due_scheduled(mode="dry_run")
-        return ok({"publishedCount": len(published), "items": PostDraftSerializer(published, many=True).data})
+        return ok(
+            {
+                "publishedCount": len(published),
+                "items": PostDraftSerializer(published, many=True).data,
+            }
+        )
 
 
 class RunLogListView(APIView):
@@ -178,7 +197,11 @@ class RunLogListView(APIView):
     def get(self, request):
         query = _validated(PageQuerySerializer, request.query_params)
         items, total = services.list_logs(query["page"], query["limit"])
-        return ok(page_result(RunLogSerializer(items, many=True).data, total, query["page"], query["limit"]))
+        return ok(
+            page_result(
+                RunLogSerializer(items, many=True).data, total, query["page"], query["limit"]
+            )
+        )
 
 
 class SourceCollectView(APIView):
@@ -192,6 +215,8 @@ class DraftReremixView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request, draft_id: str):
-        provider = (request.data or {}).get("cliProvider") if isinstance(request.data, dict) else None
+        provider = (
+            (request.data or {}).get("cliProvider") if isinstance(request.data, dict) else None
+        )
         draft = services.reremix_draft(_parse_id(draft_id), cli_provider=provider)
         return ok(PostDraftSerializer(draft).data)

@@ -1,13 +1,12 @@
 """Pluggable collector adapters for Telegram, RSS/Atom, and Xiaohongshu sources."""
 
 import asyncio
-from dataclasses import dataclass, field
 import html
 import os
 import re
 import urllib.request
 import xml.etree.ElementTree as ET
-
+from dataclasses import dataclass, field
 
 DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; snk-ghostops/0.1)"
 
@@ -32,7 +31,9 @@ def _strip_html(raw: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
-def parse_rss_xml(xml_text: str, *, limit: int = 20, source_platform: str = "rss") -> list[NormalizedMaterial]:
+def parse_rss_xml(
+    xml_text: str, *, limit: int = 20, source_platform: str = "rss"
+) -> list[NormalizedMaterial]:
     """Parse standard RSS 2.0 or Atom XML feeds into NormalizedMaterial items."""
     root = ET.fromstring(xml_text)
     items: list[NormalizedMaterial] = []
@@ -66,7 +67,9 @@ def parse_rss_xml(xml_text: str, *, limit: int = 20, source_platform: str = "rss
     ns = {"atom": "http://www.w3.org/2005/Atom"}
     atom_entries = root.findall("atom:entry", ns) or root.findall("entry")
     for node in atom_entries[: max(1, limit)]:
-        title = _strip_html(node.findtext("atom:title", default="", namespaces=ns) or node.findtext("title") or "")
+        title = _strip_html(
+            node.findtext("atom:title", default="", namespaces=ns) or node.findtext("title") or ""
+        )
         summary = _strip_html(
             node.findtext("atom:summary", default="", namespaces=ns)
             or node.findtext("atom:content", default="", namespaces=ns)
@@ -94,12 +97,16 @@ def parse_rss_xml(xml_text: str, *, limit: int = 20, source_platform: str = "rss
     return items
 
 
-def collect_rss_feed(feed_url: str, *, limit: int = 20, timeout: int = 15) -> list[NormalizedMaterial]:
+def collect_rss_feed(
+    feed_url: str, *, limit: int = 20, timeout: int = 15
+) -> list[NormalizedMaterial]:
     """Fetch and parse an RSS/Atom feed (including RSSHub URLs)."""
     req = urllib.request.Request(feed_url, headers={"User-Agent": DEFAULT_USER_AGENT})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         xml_bytes = resp.read()
-    return parse_rss_xml(xml_bytes.decode("utf-8", errors="replace"), limit=limit, source_platform="rss")
+    return parse_rss_xml(
+        xml_bytes.decode("utf-8", errors="replace"), limit=limit, source_platform="rss"
+    )
 
 
 def _count_reactions(message) -> int:
@@ -117,7 +124,8 @@ async def _fetch_telegram_messages(
         from telethon import TelegramClient  # type: ignore
     except ImportError as exc:
         raise RuntimeError(
-            "Telethon is not installed. Run `uv add telethon` (or `pip install telethon`) to enable Telegram collection."
+            "Telethon is not installed. Run `uv add telethon` "
+            "(or `pip install telethon`) to enable Telegram collection."
         ) from exc
 
     api_id_raw = os.getenv("TELEGRAM_API_ID", "").strip()
@@ -187,7 +195,8 @@ def collect_from_source(
                 item.source_platform = "xiaohongshu"
             return items
         raise NotImplementedError(
-            f"Xiaohongshu direct scraping for '{identifier}' is disabled by default to avoid account bans. "
+            f"Xiaohongshu direct scraping for '{identifier}' is disabled by default "
+            "to avoid account bans. "
             "Configure `configJson.rssUrl` (RSSHub) or ingest links via `ghostops add`."
         )
     raise NotImplementedError(f"Unsupported collector platform: '{platform}'")

@@ -5,7 +5,6 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 
-
 HIGH_RISK_KEYWORDS = (
     "guaranteed profit",
     "稳赚",
@@ -58,7 +57,8 @@ def _build_prompt(raw_text: str, platform: str, style_prompt: str, forbidden_tag
         f"写作风格要求：{style_prompt}\n"
         f"{tag_rule}\n"
         "请基于以下原始素材重组为可发布内容，只返回 JSON 对象，字段固定为：\n"
-        '{"mainText": "...", "firstCommentCta": "...", "mediaStrategy": "text_only|keep_modified|extract_keyframes", '
+        '{"mainText": "...", "firstCommentCta": "...", '
+        '"mediaStrategy": "text_only|keep_modified|extract_keyframes", '
         '"topicTags": ["..."], "riskLevel": "low|medium|high", "riskReason": "..."}\n\n'
         f"原始素材：\n{raw_text}"
     )
@@ -101,7 +101,10 @@ def remix_material(
     if normalized_provider == "mock":
         snippet = re.sub(r"\s+", " ", raw_text.strip())[:140]
         if platform == "x":
-            main_text = f"讲真，刚刷到一个很值得琢磨的事：\n\n{snippet}\n\n别急着跟风，先看清楚底层逻辑再动。"
+            main_text = (
+                f"讲真，刚刷到一个很值得琢磨的事：\n\n{snippet}\n\n"
+                "别急着跟风，先看清楚底层逻辑再动。"
+            )
             cta = "换成你，会先观望还是直接上手试一轮？"
         else:
             main_text = f"{snippet}\n\n拆解成三条可执行的思路，先收藏慢慢看。"

@@ -6,6 +6,8 @@ from django.utils import timezone
 
 from apps.core.exceptions import AppError
 
+from . import tg_bot
+from .collectors import collect_from_source
 from .models import (
     ChannelAccount,
     Material,
@@ -15,14 +17,18 @@ from .models import (
     StyleProfile,
     compute_material_fingerprint,
 )
-from .collectors import collect_from_source
 from .publishers import publish_draft as run_publisher
 from .remix import remix_material as run_remix
 from .scheduler import compute_next_slot
-from . import tg_bot
 
 
-def _log(action: str, status: str = "ok", target_type: str = "", target_id: str = "", detail: dict | None = None):
+def _log(
+    action: str,
+    status: str = "ok",
+    target_type: str = "",
+    target_id: str = "",
+    detail: dict | None = None,
+):
     return RunLog.objects.create(
         action=action,
         status=status,
@@ -56,11 +62,18 @@ def create_source(data: dict) -> SourceConfig:
         enabled=data.get("enabled", True),
         config_json=data.get("configJson", {}),
     )
-    _log("source.create", target_type="source", target_id=source.id, detail={"platform": source.platform})
+    _log(
+        "source.create",
+        target_type="source",
+        target_id=source.id,
+        detail={"platform": source.platform},
+    )
     return source
 
 
-def list_materials(page: int, limit: int, status: str = "", platform: str = "") -> tuple[list[Material], int]:
+def list_materials(
+    page: int, limit: int, status: str = "", platform: str = ""
+) -> tuple[list[Material], int]:
     qs = Material.objects.all()
     if status:
         qs = qs.filter(status=status)
@@ -86,7 +99,12 @@ def create_material(data: dict) -> Material:
         media_urls=data.get("mediaUrls", []),
         heat_score=data.get("heatScore", 0.0),
     )
-    _log("material.ingest", target_type="material", target_id=material.id, detail={"platform": platform})
+    _log(
+        "material.ingest",
+        target_type="material",
+        target_id=material.id,
+        detail={"platform": platform},
+    )
     return material
 
 
@@ -167,7 +185,9 @@ def remix_material_to_draft(
         if style is None:
             raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Style profile not found")
     else:
-        style = StyleProfile.objects.filter(target_platform=channel.platform, is_active=True).first()
+        style = StyleProfile.objects.filter(
+            target_platform=channel.platform, is_active=True
+        ).first()
 
     try:
         result = run_remix(
@@ -183,7 +203,13 @@ def remix_material_to_draft(
             has_media=bool(material.media_urls),
         )
     except Exception as exc:
-        _log("draft.remix", status="error", target_type="material", target_id=material.id, detail={"error": str(exc)})
+        _log(
+            "draft.remix",
+            status="error",
+            target_type="material",
+            target_id=material.id,
+            detail={"error": str(exc)},
+        )
         raise AppError("AI_CLI_FAILED", f"AI CLI failed: {exc}", status=502) from exc
 
     status = "pending_review"
@@ -239,7 +265,9 @@ def _allocate_slot(channel: ChannelAccount):
     )
 
 
-def list_drafts(page: int, limit: int, status: str = "", channel_id=None) -> tuple[list[PostDraft], int]:
+def list_drafts(
+    page: int, limit: int, status: str = "", channel_id=None
+) -> tuple[list[PostDraft], int]:
     qs = PostDraft.objects.select_related("channel")
     if status:
         qs = qs.filter(status=status)
@@ -281,7 +309,10 @@ def approve_draft(draft_id: uuid.UUID, schedule: bool = True) -> PostDraft:
         "draft.approve",
         target_type="draft",
         target_id=draft.id,
-        detail={"status": draft.status, "scheduledAt": draft.scheduled_at.isoformat() if draft.scheduled_at else None},
+        detail={
+            "status": draft.status,
+            "scheduledAt": draft.scheduled_at.isoformat() if draft.scheduled_at else None,
+        },
     )
     return draft
 
@@ -299,7 +330,9 @@ def reject_draft(draft_id: uuid.UUID) -> PostDraft:
     return draft
 
 
-def publish_single_draft(draft_id: uuid.UUID, mode: str = "dry_run", wait_for_cta: bool = False) -> PostDraft:
+def publish_single_draft(
+    draft_id: uuid.UUID, mode: str = "dry_run", wait_for_cta: bool = False
+) -> PostDraft:
     draft = PostDraft.objects.select_related("channel").filter(id=draft_id).first()
     if draft is None:
         raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Draft not found")
@@ -324,12 +357,22 @@ def publish_single_draft(draft_id: uuid.UUID, mode: str = "dry_run", wait_for_ct
             "draft.publish",
             target_type="draft",
             target_id=draft.id,
-            detail={"mode": result.mode, "externalPostId": result.external_post_id, "detail": result.detail},
+            detail={
+                "mode": result.mode,
+                "externalPostId": result.external_post_id,
+                "detail": result.detail,
+            },
         )
     else:
         draft.status = "failed"
         draft.save()
-        _log("draft.publish", status="error", target_type="draft", target_id=draft.id, detail={"detail": result.detail})
+        _log(
+            "draft.publish",
+            status="error",
+            target_type="draft",
+            target_id=draft.id,
+            detail={"detail": result.detail},
+        )
     return draft
 
 
@@ -360,7 +403,10 @@ def seed_defaults() -> dict:
         defaults={
             "name": "X 互动活人感（默认）",
             "target_platform": "x",
-            "system_prompt": "短句换行、自然口语、带轻度港式幽默与反差观点，禁用 #Hashtag，结尾留低门槛首评提问。",
+            "system_prompt": (
+                "短句换行、自然口语、带轻度港式幽默与反差观点，"
+                "禁用 #Hashtag，结尾留低门槛首评提问。"
+            ),
             "forbidden_tags": True,
         },
     )
@@ -369,7 +415,9 @@ def seed_defaults() -> dict:
         defaults={
             "name": "X 理性拆解",
             "target_platform": "x",
-            "system_prompt": "面向严肃或深度议题，用事实反差和结构化拆解推进，不煽情，结尾抛出开放式讨论问题。",
+            "system_prompt": (
+                "面向严肃或深度议题，用事实反差和结构化拆解推进，不煽情，结尾抛出开放式讨论问题。"
+            ),
             "forbidden_tags": True,
         },
     )
@@ -438,9 +486,19 @@ def collect_source_into_pool(source_id: uuid.UUID) -> dict:
         "source.collect",
         target_type="source",
         target_id=source.id,
-        detail={"platform": source.platform, "fetched": len(items), "created": created, "skipped": skipped},
+        detail={
+            "platform": source.platform,
+            "fetched": len(items),
+            "created": created,
+            "skipped": skipped,
+        },
     )
-    return {"sourceId": str(source.id), "fetched": len(items), "created": created, "skipped": skipped}
+    return {
+        "sourceId": str(source.id),
+        "fetched": len(items),
+        "created": created,
+        "skipped": skipped,
+    }
 
 
 def collect_all_enabled_sources() -> list[dict]:
@@ -490,7 +548,8 @@ def process_telegram_bot_callbacks(offset: int | None = None) -> dict:
                     draft_uuid = uuid.UUID(raw_id)
                     if action == "approve":
                         draft = approve_draft(draft_uuid, schedule=True)
-                        msg = f"已通过并排期: {draft.scheduled_at.isoformat() if draft.scheduled_at else 'ok'}"
+                        slot = draft.scheduled_at.isoformat() if draft.scheduled_at else "ok"
+                        msg = f"已通过并排期: {slot}"
                     elif action == "reremix":
                         draft = reremix_draft(draft_uuid)
                         tg_bot.send_approval_card(
@@ -508,7 +567,11 @@ def process_telegram_bot_callbacks(offset: int | None = None) -> dict:
                     tg_bot.answer_callback_query(str(cb["id"]), msg)
                     processed += 1
                 except Exception as exc:
-                    _log("tg_bot.callback", status="error", detail={"error": str(exc), "draftId": raw_id})
+                    _log(
+                        "tg_bot.callback",
+                        status="error",
+                        detail={"error": str(exc), "draftId": raw_id},
+                    )
             continue
 
         msg_obj = update.get("message")
@@ -542,7 +605,9 @@ def process_telegram_bot_callbacks(offset: int | None = None) -> dict:
 
 def reremix_draft(draft_id: uuid.UUID, cli_provider: str | None = None) -> PostDraft:
     """Regenerate a draft using its original material (or current main_text) for a fresh angle."""
-    draft = PostDraft.objects.select_related("channel", "material", "style").filter(id=draft_id).first()
+    draft = (
+        PostDraft.objects.select_related("channel", "material", "style").filter(id=draft_id).first()
+    )
     if draft is None:
         raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Draft not found")
     if draft.status == "published":
@@ -564,7 +629,13 @@ def reremix_draft(draft_id: uuid.UUID, cli_provider: str | None = None) -> PostD
             has_media=bool(draft.media_paths),
         )
     except Exception as exc:
-        _log("draft.reremix", status="error", target_type="draft", target_id=draft.id, detail={"error": str(exc)})
+        _log(
+            "draft.reremix",
+            status="error",
+            target_type="draft",
+            target_id=draft.id,
+            detail={"error": str(exc)},
+        )
         raise AppError("AI_CLI_FAILED", f"AI CLI failed: {exc}", status=502) from exc
 
     draft.main_text = result.main_text
@@ -575,5 +646,10 @@ def reremix_draft(draft_id: uuid.UUID, cli_provider: str | None = None) -> PostD
     draft.status = "pending_review"
     draft.scheduled_at = None
     draft.save()
-    _log("draft.reremix", target_type="draft", target_id=draft.id, detail={"provider": result.provider})
+    _log(
+        "draft.reremix",
+        target_type="draft",
+        target_id=draft.id,
+        detail={"provider": result.provider},
+    )
     return draft

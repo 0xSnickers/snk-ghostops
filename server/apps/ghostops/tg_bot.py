@@ -6,7 +6,6 @@ import os
 import re
 import urllib.request
 
-
 URL_RE = re.compile(r"https?://[^\s<>\"']+")
 
 
@@ -125,7 +124,8 @@ def send_approval_card(
     chat_id = os.getenv("TELEGRAM_BOT_CHAT_ID", "").strip()
     if not token or not chat_id:
         raise RuntimeError(
-            "TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_CHAT_ID are required in .env to send approval cards."
+            "TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_CHAT_ID are required in .env "
+            "to send approval cards."
         )
     payload = build_approval_card_payload(
         chat_id=chat_id,

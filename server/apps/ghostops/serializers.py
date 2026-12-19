@@ -150,11 +150,15 @@ class CreateChannelAccountSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100)
     platform = serializers.CharField(max_length=32, default="x")
     handle = serializers.CharField(max_length=120)
-    runMode = serializers.ChoiceField(choices=["draft", "approve", "auto"], required=False, default="approve")
+    runMode = serializers.ChoiceField(
+        choices=["draft", "approve", "auto"], required=False, default="approve"
+    )
     dailyQuota = serializers.IntegerField(min_value=1, max_value=50, required=False, default=4)
     activeWindowStart = serializers.RegexField(r"^\d{2}:\d{2}$", required=False, default="09:30")
     activeWindowEnd = serializers.RegexField(r"^\d{2}:\d{2}$", required=False, default="23:30")
-    minIntervalMinutes = serializers.IntegerField(min_value=5, max_value=1440, required=False, default=90)
+    minIntervalMinutes = serializers.IntegerField(
+        min_value=5, max_value=1440, required=False, default=90
+    )
     jitterMinutes = serializers.IntegerField(min_value=0, max_value=180, required=False, default=25)
     enabled = serializers.BooleanField(required=False, default=True)
 

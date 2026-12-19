@@ -1,7 +1,7 @@
 """Tests for GhostOps pure logic (scheduler, remix, deduplication) and REST API."""
 
-from datetime import datetime, timezone
 import random
+from datetime import UTC, datetime
 
 import pytest
 
@@ -32,7 +32,7 @@ def test_remix_mock_flags_high_risk_keywords():
 
 
 def test_compute_next_slot_respects_min_interval_and_avoids_exact_minute():
-    now = datetime(2026, 12, 19, 10, 0, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 19, 10, 0, 0, tzinfo=UTC)
     rng = random.Random(42)
     first = compute_next_slot(
         now=now,
@@ -73,7 +73,11 @@ def test_ghostops_full_api_lifecycle(client, member_token):
 
     mat_res = client.post(
         "/api/v1/ghostops/materials",
-        {"sourcePlatform": "telegram", "rawText": "AI CLI 自动化工作流实测很顺手", "heatScore": 88.5},
+        {
+            "sourcePlatform": "telegram",
+            "rawText": "AI CLI 自动化工作流实测很顺手",
+            "heatScore": 88.5,
+        },
         format="json",
         **auth,
     )

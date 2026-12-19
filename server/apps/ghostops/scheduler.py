@@ -1,7 +1,7 @@
 """Randomized anti-pattern scheduling engine for social channels."""
 
-from datetime import datetime, time, timedelta
 import random
+from datetime import datetime, time, timedelta
 
 
 def _parse_hhmm(raw: str) -> time:
@@ -35,9 +35,7 @@ def compute_next_slot(
         if window_end_dt <= window_start_dt:
             window_end_dt += timedelta(days=1)
 
-        day_slots = sorted(
-            slot for slot in existing_slots if window_start_dt.date() == slot.date()
-        )
+        day_slots = sorted(slot for slot in existing_slots if window_start_dt.date() == slot.date())
         if len(day_slots) >= quota:
             day_cursor += timedelta(days=1)
             continue
