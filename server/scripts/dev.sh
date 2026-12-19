@@ -4,5 +4,5 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ -f .env ] || { echo ".env not found, run ./scripts/setup.sh first" >&2; exit 1; }
-PORT="$(grep -E '^PORT=' .env | cut -d= -f2)"
+PORT="$(grep -E '^PORT=' .env | cut -d= -f2 || true)"
 exec uv run python manage.py runserver "0.0.0.0:${PORT:-9000}"
