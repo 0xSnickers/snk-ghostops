@@ -113,8 +113,8 @@ sequenceDiagram
 
 ## 5. 分阶段路线图
 
-| 阶段 | 目标 | 交付内容 |
+| 阶段 | 状态 | 交付内容 |
 | --- | --- | --- |
-| Phase 1：骨架与闭环 | 跑通端到端数据流 | `snk-ghostops` 模板工程、`docs/` 完整文档、素材池/风格/渠道/草稿/排期/日志数据模型、AI CLI 重组接口与 `mock` 降级、随机排期算法、React 控制台 MVP 与 CLI 管理命令 |
-| Phase 2：真实接入 | 对接真实平台 | `Telethon` 频道采集器、小红书链接解析与低频 Playwright 适配器、`ffmpeg` + `Pillow` 媒体洗稿管线、TG Bot 审批卡片、X 发布器（API / Playwright 双模式） |
-| Phase 3：全平台与飞轮 | 扩展与自进化 | 小红书/Telegram/Threads 发布适配器、互动指标抓取、高表现样本自动回流至 `StyleProfile` |
+| Phase 1：骨架与闭环 | 已完成 | `snk-ghostops` 模板工程、`docs/` 完整文档、6 张核心数据表、AI CLI 重组与风控扫描、随机排期算法、CLI 管理命令、根目录 `concurrently` 一键启动 |
+| Phase 2：采集、媒体与遥控 | 已完成核心能力 | RSS/Atom 与 `Telethon` 采集器、小红书 RSSHub 适配、`ffmpeg` + `Pillow` 媒体管线、Telegram Bot 双向审批卡片（通过/换一版/驳回 + 转发链接入池）、X API v2 发布与延迟首评、`daemon` 常驻循环、全功能皇家蓝 React 控制台 |
+| Phase 3：全平台与飞轮 | 规划中 | X/小红书 Playwright 持久化发布通道与图片/视频上传、一料多发、熔断告警、互动指标回流表与高表现样本反哺 `StyleProfile` |
