@@ -102,38 +102,34 @@ const SOURCE_FORM_META: Record<
     kwLabel: string;
     kwPlaceholder: string;
     excludePlaceholder: string;
-    hint: string;
   }
 > = {
   telegram: {
-    nameLabel: '频道名称',
-    namePlaceholder: '例如：AI 科技快讯频道',
-    idLabel: 'Telegram 频道标识',
-    idPlaceholder: '填写 @username 或 https://t.me/channel',
-    kwLabel: '搜索关键词（频道内按词检索）',
-    kwPlaceholder: '逗号分隔，如：AI, Agent, 开源（留空则拉最新消息）',
-    excludePlaceholder: '例如：广告, 抽奖, 返佣',
-    hint: '将通过 Telethon 在该频道内按关键词定向搜索消息，并结合排除词与最低热度去重入池。',
+    nameLabel: '名称',
+    namePlaceholder: 'AI 快讯频道',
+    idLabel: '频道',
+    idPlaceholder: '@channel 或 https://t.me/channel',
+    kwLabel: '关键词',
+    kwPlaceholder: 'AI, Agent, 开源（逗号分隔）',
+    excludePlaceholder: '广告, 抽奖',
   },
   rss: {
-    nameLabel: '订阅源名称',
-    namePlaceholder: '例如：Hacker News / 少数派',
-    idLabel: 'RSS / Atom 订阅地址',
-    idPlaceholder: '填写完整 URL，如：https://hnrss.org/frontpage',
-    kwLabel: '筛选关键词（可选）',
-    kwPlaceholder: '只保留命中任意关键词的文章，如：LLM, Python, CLI',
-    excludePlaceholder: '例如：招聘, 广告',
-    hint: '直接拉取标准 RSS 2.0 / Atom XML 订阅，支持按关键词和排除词过滤后入池。',
+    nameLabel: '名称',
+    namePlaceholder: 'Hacker News',
+    idLabel: 'RSS 地址',
+    idPlaceholder: 'https://hnrss.org/frontpage',
+    kwLabel: '关键词',
+    kwPlaceholder: 'LLM, Python, CLI',
+    excludePlaceholder: '招聘, 广告',
   },
   xiaohongshu: {
-    nameLabel: '小红书来源名称',
-    namePlaceholder: '例如：效率工具博主订阅',
-    idLabel: 'RSSHub 订阅地址',
-    idPlaceholder: '填写 RSSHub URL，如：https://rsshub.app/xiaohongshu/user/xxx',
-    kwLabel: '筛选关键词（可选）',
-    kwPlaceholder: '按关键词过滤笔记，如：AI工具, 工作流, 干货',
-    excludePlaceholder: '例如：团购, 广告, 抽奖',
-    hint: '为避免直接抓取触发风控，小红书采集通过 RSSHub 订阅地址拉取，也可直接手动投喂笔记。',
+    nameLabel: '名称',
+    namePlaceholder: '效率工具订阅',
+    idLabel: 'RSSHub 地址',
+    idPlaceholder: 'https://rsshub.app/xiaohongshu/user/xxx',
+    kwLabel: '关键词',
+    kwPlaceholder: 'AI工具, 工作流',
+    excludePlaceholder: '团购, 广告',
   },
 };
 
@@ -142,29 +138,35 @@ const INGEST_FORM_META: Record<
   { urlLabel: string; urlPlaceholder: string; textLabel: string; textPlaceholder: string }
 > = {
   xiaohongshu: {
-    urlLabel: '小红书笔记链接（可选）',
+    urlLabel: '笔记链接',
     urlPlaceholder: 'https://www.xiaohongshu.com/explore/...',
-    textLabel: '笔记正文或观点摘要',
-    textPlaceholder: '粘贴小红书爆款笔记文案、核心观点或评论区高频痛点...',
+    textLabel: '笔记内容',
+    textPlaceholder: '粘贴小红书正文或核心观点...',
   },
   telegram: {
-    urlLabel: 'Telegram 消息链接（可选）',
-    urlPlaceholder: 'https://t.me/channel_name/1234',
-    textLabel: '频道消息内容',
-    textPlaceholder: '粘贴 Telegram 频道里的热点快讯、长文摘要或讨论内容...',
+    urlLabel: '消息链接',
+    urlPlaceholder: 'https://t.me/channel/1234',
+    textLabel: '消息内容',
+    textPlaceholder: '粘贴 Telegram 频道快讯或摘要...',
   },
   rss: {
-    urlLabel: '文章原链接（可选）',
+    urlLabel: '文章链接',
     urlPlaceholder: 'https://example.com/article/...',
-    textLabel: '文章摘要或核心观点',
-    textPlaceholder: '粘贴文章标题、核心数据或值得二次拆解的观点...',
+    textLabel: '文章摘要',
+    textPlaceholder: '粘贴标题或核心观点...',
   },
   manual: {
-    urlLabel: '参考链接（可选）',
-    urlPlaceholder: '可留空，或填写任意参考来源 URL',
-    textLabel: '原创灵感 / 随手记录',
-    textPlaceholder: '直接输入你的想法、吐槽、实测经验，后续交给 AI CLI 重组...',
+    urlLabel: '参考链接',
+    urlPlaceholder: '选填',
+    textLabel: '内容',
+    textPlaceholder: '输入灵感或观点...',
   },
+};
+
+const MATERIAL_STATUS_LABEL: Record<MaterialItem['status'], string> = {
+  pending: '待处理',
+  remixed: '已重组',
+  ignored: '已忽略',
 };
 
 function shortId(id?: string | null): string {
@@ -335,7 +337,7 @@ export function GhostOpsPage() {
       }
 
       if (failures.length > 0) {
-        setError(`后端接口暂不可达（${failures[0]}），请确认已启动 server (:9000) 并完成迁移。`);
+        setError(`后端未连接（${failures[0]}），请检查 :9000 服务`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载 GhostOps 数据失败');
@@ -483,7 +485,7 @@ export function GhostOpsPage() {
       setActiveNav('drafts');
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'AI CLI 重组失败');
+      setError(err instanceof Error ? err.message : '重组失败');
     }
   };
 
@@ -654,7 +656,7 @@ export function GhostOpsPage() {
       setEditingSourceId(null);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存采集源失败');
+      setError(err instanceof Error ? err.message : '保存失败');
     }
   };
 
@@ -681,14 +683,14 @@ export function GhostOpsPage() {
   const headerMeta: Record<NavKey, { title: string; subtitle: string }> = {
     overview: {
       title: '数据总览',
-      subtitle: `${overview?.channelsActive ?? 0} 个启用渠道 · ${overview?.sourcesActive ?? 0} 个采集源`,
+      subtitle: `${overview?.channelsActive ?? 0} 渠道 · ${overview?.sourcesActive ?? 0} 采集源`,
     },
-    drafts: { title: '发布队列', subtitle: `共 ${draftsTotal} 条草稿` },
-    materials: { title: '素材池', subtitle: `共 ${materialsTotal} 条素材` },
-    channels: { title: '渠道管理', subtitle: `已接入 ${channels.length} 个账号` },
-    sources: { title: '采集源', subtitle: `已配置 ${sources.length} 个采集源` },
-    logs: { title: '运行日志', subtitle: `最近 ${logs.length} 条记录` },
-    guide: { title: '使用说明', subtitle: '4 步上手多平台自动化运营流程' },
+    drafts: { title: '发布队列', subtitle: `${draftsTotal} 条` },
+    materials: { title: '素材池', subtitle: `${materialsTotal} 条` },
+    channels: { title: '渠道管理', subtitle: `${channels.length} 个` },
+    sources: { title: '采集源', subtitle: `${sources.length} 个` },
+    logs: { title: '运行日志', subtitle: `最近 ${logs.length} 条` },
+    guide: { title: '使用说明', subtitle: '4 步上手' },
   };
 
   const activePage = activeNav === 'materials' ? materialsPage : draftsPage;
@@ -951,17 +953,17 @@ export function GhostOpsPage() {
               <div className="grid gap-3 md:grid-cols-4">
                 <label className="space-y-1">
                   <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                    素材来源平台
+                    来源
                   </span>
                   <select
                     className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
                     value={sourcePlatform}
                     onChange={(e) => setSourcePlatform(e.target.value)}
                   >
-                    <option value="xiaohongshu">小红书笔记</option>
-                    <option value="telegram">Telegram 消息</option>
-                    <option value="rss">RSS 文章</option>
-                    <option value="manual">手动灵感</option>
+                    <option value="xiaohongshu">小红书</option>
+                    <option value="telegram">Telegram</option>
+                    <option value="rss">RSS</option>
+                    <option value="manual">手动</option>
                   </select>
                 </label>
                 <label className="space-y-1 md:col-span-3">
@@ -1001,7 +1003,7 @@ export function GhostOpsPage() {
                   onClick={() => void handleAddMaterial()}
                   className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-white"
                 >
-                  写入素材池
+                  保存
                 </button>
               </div>
             </div>
@@ -1015,7 +1017,7 @@ export function GhostOpsPage() {
               <div className="grid gap-3 md:grid-cols-4">
                 <label className="space-y-1">
                   <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                    采集平台
+                    平台
                   </span>
                   <select
                     className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
@@ -1027,9 +1029,9 @@ export function GhostOpsPage() {
                       if (next !== 'telegram') setNewSourceMinHeat('');
                     }}
                   >
-                    <option value="telegram">Telegram 频道 + 关键词</option>
-                    <option value="rss">RSS / Atom 订阅</option>
-                    <option value="xiaohongshu">小红书 (RSSHub)</option>
+                    <option value="telegram">Telegram</option>
+                    <option value="rss">RSS</option>
+                    <option value="xiaohongshu">小红书</option>
                   </select>
                 </label>
                 <label className="space-y-1">
@@ -1069,7 +1071,7 @@ export function GhostOpsPage() {
                 </label>
                 <label className="space-y-1">
                   <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                    排除词（可选）
+                    排除词
                   </span>
                   <input
                     className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
@@ -1081,24 +1083,19 @@ export function GhostOpsPage() {
                 {newSourcePlatform === 'telegram' ? (
                   <label className="space-y-1">
                     <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                      最低热度分（可选）
+                      最低热度
                     </span>
                     <input
                       type="number"
                       min={0}
                       className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                      placeholder="默认 0，按浏览/转发计算"
+                      placeholder="默认 0"
                       value={newSourceMinHeat}
                       onChange={(e) => setNewSourceMinHeat(e.target.value)}
                     />
                   </label>
-                ) : (
-                  <div className="flex items-end pb-2 text-[11px] text-[var(--ghostops-ink-muted)]">
-                    命中任意关键词即入池
-                  </div>
-                )}
+                ) : null}
               </div>
-              <p className="text-[11px] text-[var(--ghostops-ink-muted)]">{srcMeta.hint}</p>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -1112,7 +1109,7 @@ export function GhostOpsPage() {
                   onClick={() => void handleAddSource()}
                   className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-white"
                 >
-                  保存采集源
+                  保存
                 </button>
               </div>
             </div>
@@ -1157,7 +1154,7 @@ export function GhostOpsPage() {
 
                 {filteredDrafts.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
-                    暂无草稿，点击右上角 <strong>投喂素材</strong> 或前往 <strong>素材池</strong> 一键重组。
+                    暂无草稿
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -1305,7 +1302,7 @@ export function GhostOpsPage() {
                                   />
                                   <input
                                     className="w-full rounded-lg border border-slate-200 bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                                    placeholder="首评互动引导文案（CTA）"
+                                    placeholder="首评 CTA"
                                     value={editCta}
                                     onChange={(e) => setEditCta(e.target.value)}
                                   />
@@ -1334,7 +1331,7 @@ export function GhostOpsPage() {
                                   </p>
                                   {draft.firstCommentCta ? (
                                     <p className="text-slate-500">
-                                      首评互动 CTA：{draft.firstCommentCta}
+                                      首评：{draft.firstCommentCta}
                                     </p>
                                   ) : null}
                                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
@@ -1406,7 +1403,7 @@ export function GhostOpsPage() {
               <div className="space-y-3">
                 {filteredMaterials.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
-                    素材池为空，点击右上角 <strong>投喂素材</strong> 添加第一条热点素材。
+                    暂无素材
                   </div>
                 ) : (
                   filteredMaterials.map((item) => {
@@ -1422,17 +1419,17 @@ export function GhostOpsPage() {
                             <div className="grid gap-3 md:grid-cols-4">
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  素材来源平台
+                                  来源
                                 </span>
                                 <select
                                   className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
                                   value={editMatPlatform}
                                   onChange={(e) => setEditMatPlatform(e.target.value)}
                                 >
-                                  <option value="xiaohongshu">小红书笔记</option>
-                                  <option value="telegram">Telegram 消息</option>
-                                  <option value="rss">RSS 文章</option>
-                                  <option value="manual">手动灵感</option>
+                                  <option value="xiaohongshu">小红书</option>
+                                  <option value="telegram">Telegram</option>
+                                  <option value="rss">RSS</option>
+                                  <option value="manual">手动</option>
                                 </select>
                               </label>
                               <label className="space-y-1">
@@ -1449,7 +1446,7 @@ export function GhostOpsPage() {
                               </label>
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  素材状态
+                                  状态
                                 </span>
                                 <select
                                   className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
@@ -1460,9 +1457,9 @@ export function GhostOpsPage() {
                                     )
                                   }
                                 >
-                                  <option value="pending">待处理 (pending)</option>
-                                  <option value="remixed">已重组 (remixed)</option>
-                                  <option value="ignored">已忽略 (ignored)</option>
+                                  <option value="pending">待处理</option>
+                                  <option value="remixed">已重组</option>
+                                  <option value="ignored">已忽略</option>
                                 </select>
                               </label>
                               <label className="space-y-1">
@@ -1518,7 +1515,7 @@ export function GhostOpsPage() {
                                   {item.sourcePlatform}
                                 </span>
                                 <span>· 热度 {item.heatScore}</span>
-                                <span>· {item.status}</span>
+                                <span>· {MATERIAL_STATUS_LABEL[item.status] ?? item.status}</span>
                               </div>
                               <p className="mt-1 text-xs text-[var(--ghostops-ink-sub)] line-clamp-2">
                                 {item.rawText}
@@ -1538,7 +1535,7 @@ export function GhostOpsPage() {
                                 onClick={() => void handleRemix(item.id)}
                                 className="rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition"
                               >
-                                AI CLI 重组
+                                重组
                               </button>
                             </div>
                           </div>
@@ -1574,7 +1571,7 @@ export function GhostOpsPage() {
                             <div className="grid gap-2.5 sm:grid-cols-2">
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  渠道名称
+                                  名称
                                 </span>
                                 <input
                                   className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
@@ -1584,7 +1581,7 @@ export function GhostOpsPage() {
                               </label>
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  账号 Handle
+                                  Handle
                                 </span>
                                 <input
                                   className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
@@ -1594,7 +1591,7 @@ export function GhostOpsPage() {
                               </label>
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  发布平台
+                                  平台
                                 </span>
                                 <select
                                   className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
@@ -1621,12 +1618,12 @@ export function GhostOpsPage() {
                                 >
                                   <option value="draft">仅草稿</option>
                                   <option value="approve">需审批</option>
-                                  <option value="auto">全自动（仅低风险）</option>
+                                  <option value="auto">全自动</option>
                                 </select>
                               </label>
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  活跃开始时间 (HH:MM)
+                                  开始时间
                                 </span>
                                 <input
                                   className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
@@ -1636,7 +1633,7 @@ export function GhostOpsPage() {
                               </label>
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  活跃结束时间 (HH:MM)
+                                  结束时间
                                 </span>
                                 <input
                                   className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
@@ -1646,7 +1643,7 @@ export function GhostOpsPage() {
                               </label>
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  每日配额 (1–50)
+                                  日配额
                                 </span>
                                 <input
                                   type="number"
@@ -1659,7 +1656,7 @@ export function GhostOpsPage() {
                               </label>
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  最小间隔 / 抖动（分钟）
+                                  间隔 / 抖动(分)
                                 </span>
                                 <div className="flex items-center gap-1.5">
                                   <input
@@ -1688,7 +1685,7 @@ export function GhostOpsPage() {
                                   checked={editChEnabled}
                                   onChange={(e) => setEditChEnabled(e.target.checked)}
                                 />
-                                <span>启用该渠道</span>
+                                <span>启用</span>
                               </label>
                               <div className="flex items-center gap-2">
                                 <button
@@ -1754,12 +1751,11 @@ export function GhostOpsPage() {
                             </div>
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ghostops-ink-muted)]">
                               <span>
-                                活跃窗口 {ch.activeWindowStart ?? '09:30'}–
-                                {ch.activeWindowEnd ?? '23:30'} · 间隔{' '}
-                                {ch.minIntervalMinutes ?? 90} 分 · 抖动 ±{ch.jitterMinutes ?? 25} 分
+                                {ch.activeWindowStart ?? '09:30'}–{ch.activeWindowEnd ?? '23:30'} ·{' '}
+                                {ch.minIntervalMinutes ?? 90}m · ±{ch.jitterMinutes ?? 25}m
                               </span>
                               <div className="flex items-center gap-1.5">
-                                <span>每日配额</span>
+                                <span>配额</span>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1800,7 +1796,7 @@ export function GhostOpsPage() {
               <div className="space-y-3">
                 {!Array.isArray(sources) || sources.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
-                    暂未配置采集源，点击右上角 <strong>新增采集源</strong> 添加 RSS 或 Telegram 频道。
+                    暂无采集源
                   </div>
                 ) : (
                   sources.map((src, idx) => {
@@ -1827,7 +1823,7 @@ export function GhostOpsPage() {
                             <div className="grid gap-3 md:grid-cols-4">
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  采集平台
+                                  平台
                                 </span>
                                 <select
                                   className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
@@ -1841,9 +1837,9 @@ export function GhostOpsPage() {
                                     if (next !== 'telegram') setEditSrcMinHeat('');
                                   }}
                                 >
-                                  <option value="telegram">Telegram 频道 + 关键词</option>
-                                  <option value="rss">RSS / Atom 订阅</option>
-                                  <option value="xiaohongshu">小红书 (RSSHub)</option>
+                                  <option value="telegram">Telegram</option>
+                                  <option value="rss">RSS</option>
+                                  <option value="xiaohongshu">小红书</option>
                                 </select>
                               </label>
                               <label className="space-y-1">
@@ -1883,7 +1879,7 @@ export function GhostOpsPage() {
                               </label>
                               <label className="space-y-1">
                                 <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                  排除词（可选）
+                                  排除词
                                 </span>
                                 <input
                                   className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
@@ -1895,7 +1891,7 @@ export function GhostOpsPage() {
                               {editSrcPlatform === 'telegram' ? (
                                 <label className="space-y-1">
                                   <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
-                                    最低热度分（可选）
+                                    最低热度
                                   </span>
                                   <input
                                     type="number"
@@ -1906,11 +1902,7 @@ export function GhostOpsPage() {
                                     onChange={(e) => setEditSrcMinHeat(e.target.value)}
                                   />
                                 </label>
-                              ) : (
-                                <div className="flex items-end pb-2 text-[11px] text-[var(--ghostops-ink-muted)]">
-                                  命中任意关键词即入池
-                                </div>
-                              )}
+                              ) : null}
                             </div>
                             <div className="flex items-center justify-between pt-1">
                               <label className="inline-flex items-center gap-2 text-xs text-[var(--ghostops-ink-sub)] cursor-pointer">
@@ -1919,7 +1911,7 @@ export function GhostOpsPage() {
                                   checked={editSrcEnabled}
                                   onChange={(e) => setEditSrcEnabled(e.target.checked)}
                                 />
-                                <span>启用自动采集</span>
+                                <span>启用</span>
                               </label>
                               <div className="flex items-center gap-2">
                                 <button
@@ -1966,7 +1958,7 @@ export function GhostOpsPage() {
                                       key={`kw-${kw}`}
                                       className="rounded-md bg-[var(--ghostops-pill)] px-2 py-0.5 text-[11px] font-medium text-primary"
                                     >
-                                      关键词: {kw}
+                                      {kw}
                                     </span>
                                   ))}
                                   {exKws.map((kw) => (
@@ -1974,7 +1966,7 @@ export function GhostOpsPage() {
                                       key={`ex-${kw}`}
                                       className="rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-[#F27474]"
                                     >
-                                      排除: {kw}
+                                      -{kw}
                                     </span>
                                   ))}
                                 </div>
@@ -1994,7 +1986,7 @@ export function GhostOpsPage() {
                                 onClick={() => void handleCollectSource(src.id)}
                                 className="rounded-lg border border-primary/35 px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
                               >
-                                立即采集
+                                采集
                               </button>
                             </div>
                           </div>
@@ -2010,7 +2002,7 @@ export function GhostOpsPage() {
               <div className="space-y-2.5">
                 {logs.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
-                    暂无运行日志。
+                    暂无日志
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -2043,30 +2035,30 @@ export function GhostOpsPage() {
                   {[
                     {
                       step: '01',
-                      title: '配置发布渠道',
-                      desc: '先在「渠道管理」初始化或添加 X 等目标账号，设置每日配额、活跃时间窗口以及运行模式（仅草稿 / 需审批 / 全自动）。',
-                      actionLabel: '前往渠道管理',
+                      title: '配置渠道',
+                      desc: '设置目标账号、活跃窗口、日配额与运行模式。',
+                      actionLabel: '渠道管理',
                       target: 'channels' as NavKey,
                     },
                     {
                       step: '02',
-                      title: '收集热点素材',
-                      desc: '点击右上角「投喂素材」手动粘贴内容，或在「采集源」添加 RSS / Telegram 频道并点「立即采集」，系统会自动指纹去重入池。',
-                      actionLabel: '前往采集源',
+                      title: '采集素材',
+                      desc: '手动投喂内容，或配置 Telegram / RSS 采集源按词抓取。',
+                      actionLabel: '采集源',
                       target: 'sources' as NavKey,
                     },
                     {
                       step: '03',
-                      title: 'AI CLI 一键重组',
-                      desc: '进入「素材池」，在顶部选择 AI 引擎（测试选 mock，实操选 claude / codex / gemini），点击「AI CLI 重组」自动生成正文、首评 CTA 与风控评级。',
-                      actionLabel: '前往素材池',
+                      title: 'AI 重组',
+                      desc: '选择 AI 引擎，将素材一键转为正文与首评 CTA。',
+                      actionLabel: '素材池',
                       target: 'materials' as NavKey,
                     },
                     {
                       step: '04',
-                      title: '审批排期与发布',
-                      desc: '在「发布队列」展开草稿，可随时编辑、点「换一版」重写、点「通过并排期」生成防检测随机发布时间，或点「演练发布」安全测试。',
-                      actionLabel: '前往发布队列',
+                      title: '审批发布',
+                      desc: '编辑或换一版后通过排期，支持演练发布验证。',
+                      actionLabel: '发布队列',
                       target: 'drafts' as NavKey,
                     },
                   ].map((item) => (
@@ -2101,21 +2093,11 @@ export function GhostOpsPage() {
                   ))}
                 </div>
 
-                <div className="rounded-2xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] p-5 space-y-2.5">
-                  <h3 className="text-xs font-semibold text-[var(--ghostops-ink)]">实用小贴士</h3>
-                  <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ghostops-ink-muted)] list-disc pl-4">
-                    <li>
-                      <strong className="text-[var(--ghostops-ink)]">默认安全演练：</strong>
-                      页面内的「演练发布」只模拟流程，不会直接发到外网；确认文案与节奏满意后再开启真实发布。
-                    </li>
-                    <li>
-                      <strong className="text-[var(--ghostops-ink)]">Telegram 手机审稿：</strong>
-                      在 <code className="rounded bg-[var(--ghostops-row)] px-1 py-0.5 text-[11px] text-[var(--ghostops-ink)]">server/.env</code> 配好 Bot Token 后，支持在 TG 卡片一键点通过、换一版或驳回，转发链接也能自动入池。
-                    </li>
-                    <li>
-                      <strong className="text-[var(--ghostops-ink)]">全自动托管运行：</strong>
-                      终端执行 <code className="rounded bg-[var(--ghostops-row)] px-1 py-0.5 text-[11px] text-[var(--ghostops-ink)]">npm run dev:all</code> 可同时启动前后端与守护进程，定时完成采集、重组、推送审批与到点发布。
-                    </li>
+                <div className="rounded-2xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] p-4">
+                  <ul className="space-y-1.5 text-xs text-[var(--ghostops-ink-muted)] list-disc pl-4">
+                    <li>默认 <strong className="text-[var(--ghostops-ink)]">演练发布</strong>，不直发外网。</li>
+                    <li>配置 <code className="rounded bg-[var(--ghostops-row)] px-1 py-0.5 text-[11px] text-[var(--ghostops-ink)]">server/.env</code> 后支持 TG 手机审稿与转发入池。</li>
+                    <li>执行 <code className="rounded bg-[var(--ghostops-row)] px-1 py-0.5 text-[11px] text-[var(--ghostops-ink)]">npm run dev:all</code> 启动全自动守护进程。</li>
                   </ul>
                 </div>
               </div>
@@ -2126,7 +2108,7 @@ export function GhostOpsPage() {
           <footer className="mt-8 pt-4 flex items-center justify-between text-[12px] text-[var(--ghostops-ink-muted)]">
             <span>
               {canPaginate
-                ? `显示第 ${String(rangeStart).padStart(2, '0')}-${String(rangeEnd).padStart(2, '0')} 条，共 ${activeTotal} 条`
+                ? `第 ${rangeStart}-${rangeEnd} / ${activeTotal} 条`
                 : `GhostOps · ${cliProvider}`}
             </span>
             {canPaginate ? (
