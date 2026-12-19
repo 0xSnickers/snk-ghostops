@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
+  BookOpen,
   Calendar,
   Check,
   ChevronDown,
@@ -51,7 +52,7 @@ import { useAuth } from '@/features/auth';
 import { ThemeSwitcher } from '@/components/layout/ThemeSwitcher';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
-type NavKey = 'overview' | 'drafts' | 'materials' | 'channels' | 'sources' | 'logs';
+type NavKey = 'overview' | 'drafts' | 'materials' | 'channels' | 'sources' | 'logs' | 'guide';
 type DraftTab = 'all' | 'scheduled' | 'pending_review' | 'published';
 
 const PAGE_LIMIT = 12;
@@ -63,6 +64,7 @@ const NAV_ITEMS: Array<{ key: NavKey; label: string; icon: typeof LayoutGrid }> 
   { key: 'channels', label: '渠道管理', icon: Radio },
   { key: 'sources', label: '采集源', icon: Rss },
   { key: 'logs', label: '运行日志', icon: ScrollText },
+  { key: 'guide', label: '使用说明', icon: BookOpen },
 ];
 
 const DRAFT_TABS: Array<{ key: DraftTab; label: string }> = [
@@ -433,6 +435,7 @@ export function GhostOpsPage() {
     channels: { title: '渠道管理', subtitle: `已接入 ${channels.length} 个账号` },
     sources: { title: '采集源', subtitle: `已配置 ${sources.length} 个采集源` },
     logs: { title: '运行日志', subtitle: `最近 ${logs.length} 条记录` },
+    guide: { title: '使用说明', subtitle: '4 步上手多平台自动化运营流程' },
   };
 
   const activePage = activeNav === 'materials' ? materialsPage : draftsPage;
@@ -1243,6 +1246,89 @@ export function GhostOpsPage() {
                     </div>
                   ))
                 )}
+              </div>
+            ) : null}
+            {activeNav === 'guide' ? (
+              <div className="space-y-5">
+                <div className="grid gap-4 md:grid-cols-2">
+                  {[
+                    {
+                      step: '01',
+                      title: '配置发布渠道',
+                      desc: '先在「渠道管理」初始化或添加 X 等目标账号，设置每日配额、活跃时间窗口以及运行模式（仅草稿 / 需审批 / 全自动）。',
+                      actionLabel: '前往渠道管理',
+                      target: 'channels' as NavKey,
+                    },
+                    {
+                      step: '02',
+                      title: '收集热点素材',
+                      desc: '点击右上角「投喂素材」手动粘贴内容，或在「采集源」添加 RSS / Telegram 频道并点「立即采集」，系统会自动指纹去重入池。',
+                      actionLabel: '前往采集源',
+                      target: 'sources' as NavKey,
+                    },
+                    {
+                      step: '03',
+                      title: 'AI CLI 一键重组',
+                      desc: '进入「素材池」，在顶部选择 AI 引擎（测试选 mock，实操选 claude / codex / gemini），点击「AI CLI 重组」自动生成正文、首评 CTA 与风控评级。',
+                      actionLabel: '前往素材池',
+                      target: 'materials' as NavKey,
+                    },
+                    {
+                      step: '04',
+                      title: '审批排期与发布',
+                      desc: '在「发布队列」展开草稿，可随时编辑、点「换一版」重写、点「通过并排期」生成防检测随机发布时间，或点「演练发布」安全测试。',
+                      actionLabel: '前往发布队列',
+                      target: 'drafts' as NavKey,
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className="rounded-2xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] p-5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.10)] flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--ghostops-pill)] text-xs font-bold text-primary">
+                            {item.step}
+                          </span>
+                          <h2 className="text-sm font-semibold text-[var(--ghostops-ink)]">
+                            {item.title}
+                          </h2>
+                        </div>
+                        <p className="text-xs leading-relaxed text-[var(--ghostops-ink-muted)]">
+                          {item.desc}
+                        </p>
+                      </div>
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveNav(item.target)}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                        >
+                          <span>{item.actionLabel}</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-2xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] p-5 space-y-2.5">
+                  <h3 className="text-xs font-semibold text-[var(--ghostops-ink)]">实用小贴士</h3>
+                  <ul className="space-y-1.5 text-xs leading-relaxed text-[var(--ghostops-ink-muted)] list-disc pl-4">
+                    <li>
+                      <strong className="text-[var(--ghostops-ink)]">默认安全演练：</strong>
+                      页面内的「演练发布」只模拟流程，不会直接发到外网；确认文案与节奏满意后再开启真实发布。
+                    </li>
+                    <li>
+                      <strong className="text-[var(--ghostops-ink)]">Telegram 手机审稿：</strong>
+                      在 <code className="rounded bg-[var(--ghostops-row)] px-1 py-0.5 text-[11px] text-[var(--ghostops-ink)]">server/.env</code> 配好 Bot Token 后，支持在 TG 卡片一键点通过、换一版或驳回，转发链接也能自动入池。
+                    </li>
+                    <li>
+                      <strong className="text-[var(--ghostops-ink)]">全自动托管运行：</strong>
+                      终端执行 <code className="rounded bg-[var(--ghostops-row)] px-1 py-0.5 text-[11px] text-[var(--ghostops-ink)]">npm run dev:all</code> 可同时启动前后端与守护进程，定时完成采集、重组、推送审批与到点发布。
+                    </li>
+                  </ul>
+                </div>
               </div>
             ) : null}
           </div>
