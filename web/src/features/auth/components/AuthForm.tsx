@@ -73,7 +73,7 @@ export function AuthForm({ mode }: AuthFormProps) {
     <section className="mx-auto w-full max-w-[440px] space-y-7 rounded-2xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] p-8 shadow-[0_14px_40px_-18px_rgba(15,23,42,0.18)]">
       <div className="space-y-1.5">
         <span className="inline-flex items-center rounded-full bg-[var(--ghostops-pill)] px-3 py-1 text-[11px] font-semibold text-primary">
-          GhostOps Studio
+          GhostOps 运营工作台
         </span>
         <h1 className="pt-1 text-[26px] font-bold tracking-tight text-[var(--ghostops-ink)]">
           {t(`auth.${mode}.title`)}

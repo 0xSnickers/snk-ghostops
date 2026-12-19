@@ -57,35 +57,35 @@ type DraftTab = 'all' | 'scheduled' | 'pending_review' | 'published';
 const PAGE_LIMIT = 12;
 
 const NAV_ITEMS: Array<{ key: NavKey; label: string; icon: typeof LayoutGrid }> = [
-  { key: 'overview', label: 'Dashboard', icon: LayoutGrid },
-  { key: 'drafts', label: 'Queue', icon: ListOrdered },
-  { key: 'materials', label: 'Materials', icon: Sparkles },
-  { key: 'channels', label: 'Channels', icon: Radio },
-  { key: 'sources', label: 'Sources', icon: Rss },
-  { key: 'logs', label: 'Logs', icon: ScrollText },
+  { key: 'overview', label: '总览', icon: LayoutGrid },
+  { key: 'drafts', label: '发布队列', icon: ListOrdered },
+  { key: 'materials', label: '素材池', icon: Sparkles },
+  { key: 'channels', label: '渠道管理', icon: Radio },
+  { key: 'sources', label: '采集源', icon: Rss },
+  { key: 'logs', label: '运行日志', icon: ScrollText },
 ];
 
 const DRAFT_TABS: Array<{ key: DraftTab; label: string }> = [
-  { key: 'all', label: 'All drafts' },
-  { key: 'scheduled', label: 'Scheduled' },
-  { key: 'pending_review', label: 'Pending' },
-  { key: 'published', label: 'Published' },
+  { key: 'all', label: '全部草稿' },
+  { key: 'scheduled', label: '已排期' },
+  { key: 'pending_review', label: '待审批' },
+  { key: 'published', label: '已发布' },
 ];
 
 const STATUS_META: Record<PostDraft['status'], { label: string; dot: string; text: string }> = {
-  draft: { label: 'Draft', dot: 'bg-slate-400', text: 'text-slate-400' },
-  pending_review: { label: 'Pending', dot: 'bg-[#F27474]', text: 'text-[#F27474]' },
-  approved: { label: 'Approved', dot: 'bg-sky-500', text: 'text-sky-600' },
-  scheduled: { label: 'Scheduled', dot: 'bg-[#2AC769]', text: 'text-[#2AC769]' },
-  published: { label: 'Published', dot: 'bg-[#8E95A9]', text: 'text-[#8E95A9]' },
-  rejected: { label: 'Rejected', dot: 'bg-slate-300', text: 'text-slate-400' },
-  failed: { label: 'Failed', dot: 'bg-red-500', text: 'text-red-500' },
+  draft: { label: '草稿', dot: 'bg-slate-400', text: 'text-slate-400' },
+  pending_review: { label: '待审批', dot: 'bg-[#F27474]', text: 'text-[#F27474]' },
+  approved: { label: '已通过', dot: 'bg-sky-500', text: 'text-sky-600' },
+  scheduled: { label: '已排期', dot: 'bg-[#2AC769]', text: 'text-[#2AC769]' },
+  published: { label: '已发布', dot: 'bg-[#8E95A9]', text: 'text-[#8E95A9]' },
+  rejected: { label: '已驳回', dot: 'bg-slate-300', text: 'text-slate-400' },
+  failed: { label: '失败', dot: 'bg-red-500', text: 'text-red-500' },
 };
 
 const RISK_LABEL: Record<PostDraft['riskLevel'], string> = {
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
+  low: '低',
+  medium: '中',
+  high: '高',
 };
 
 function shortId(id?: string | null): string {
@@ -102,9 +102,9 @@ function platformInitials(platform?: string | null): string {
 }
 
 function formatShortDate(iso: string | null): string {
-  if (!iso) return 'Unscheduled';
+  if (!iso) return '未排期';
   const d = new Date(iso);
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
 }
 
 function isoDateOffset(days: number): string {
@@ -393,7 +393,7 @@ export function GhostOpsPage() {
     }
   };
 
-  const handleReject = async (draftId: string) => {
+  const handle驳回 = async (draftId: string) => {
     setError(null);
     try {
       await rejectDraft(draftId);
@@ -425,14 +425,14 @@ export function GhostOpsPage() {
 
   const headerMeta: Record<NavKey, { title: string; subtitle: string }> = {
     overview: {
-      title: 'Dashboard',
-      subtitle: `${overview?.channelsActive ?? 0} active channels · ${overview?.sourcesActive ?? 0} sources`,
+      title: '数据总览',
+      subtitle: `${overview?.channelsActive ?? 0} 个启用渠道 · ${overview?.sourcesActive ?? 0} 个采集源`,
     },
-    drafts: { title: 'Queue', subtitle: `${draftsTotal} drafts found` },
-    materials: { title: 'Materials', subtitle: `${materialsTotal} materials found` },
-    channels: { title: 'Channels', subtitle: `${channels.length} accounts connected` },
-    sources: { title: 'Sources', subtitle: `${sources.length} feeds configured` },
-    logs: { title: 'Logs', subtitle: `${logs.length} recent events` },
+    drafts: { title: '发布队列', subtitle: `共 ${draftsTotal} 条草稿` },
+    materials: { title: '素材池', subtitle: `共 ${materialsTotal} 条素材` },
+    channels: { title: '渠道管理', subtitle: `已接入 ${channels.length} 个账号` },
+    sources: { title: '采集源', subtitle: `已配置 ${sources.length} 个采集源` },
+    logs: { title: '运行日志', subtitle: `最近 ${logs.length} 条记录` },
   };
 
   const activePage = activeNav === 'materials' ? materialsPage : draftsPage;
@@ -487,7 +487,7 @@ export function GhostOpsPage() {
           <div className="mt-10 pr-6 flex items-center gap-4 text-[11px] text-white/75">
             <span className="underline underline-offset-4 decoration-white/40">X</span>
             <span className="underline underline-offset-4 decoration-white/40">Telegram</span>
-            <span className="underline underline-offset-4 decoration-white/40">RedNote</span>
+            <span className="underline underline-offset-4 decoration-white/40">小红书</span>
           </div>
         </aside>
 
@@ -508,7 +508,7 @@ export function GhostOpsPage() {
               <ThemeSwitcher />
               <button
                 type="button"
-                title="Pending reviews"
+                title="查看待审批草稿"
                 onClick={() => {
                   setActiveNav('drafts');
                   setDraftTab('pending_review');
@@ -523,7 +523,7 @@ export function GhostOpsPage() {
 
               <button
                 type="button"
-                title="Search"
+                title="搜索"
                 onClick={() => setShowSearch((v) => !v)}
                 className="h-9 w-9 rounded-full flex items-center justify-center text-[var(--ghostops-ink)] hover:bg-[var(--ghostops-surface)] transition"
               >
@@ -552,7 +552,7 @@ export function GhostOpsPage() {
                     }}
                     className="w-full rounded-lg px-2.5 py-2 text-left text-[var(--ghostops-ink)] hover:bg-[var(--ghostops-surface)]"
                   >
-                    Refresh data {loading ? '...' : ''}
+                    刷新数据 {loading ? '...' : ''}
                   </button>
                   <button
                     type="button"
@@ -560,7 +560,7 @@ export function GhostOpsPage() {
                     className="w-full rounded-lg px-2.5 py-2 text-left text-rose-500 hover:bg-rose-500/10 flex items-center gap-1.5"
                   >
                     <LogOut className="h-3.5 w-3.5" />
-                    Sign out
+                    退出登录
                   </button>
                 </div>
               ) : null}
@@ -573,7 +573,7 @@ export function GhostOpsPage() {
               <input
                 autoFocus
                 className="flex-1 bg-transparent text-sm text-[var(--ghostops-ink)] outline-none placeholder:text-slate-400"
-                placeholder="Search content, platform, or channel..."
+                placeholder="搜索文案内容、平台或渠道..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -650,7 +650,7 @@ export function GhostOpsPage() {
                     className="w-[110px] bg-transparent text-xs font-medium text-[var(--ghostops-ink)] outline-none"
                   />
                 </label>
-                <span className="font-semibold text-[var(--ghostops-ink)]">To</span>
+                <span className="font-semibold text-[var(--ghostops-ink)]">至</span>
                 <label className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] px-3 py-1.5 shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
                   <Calendar className="h-3.5 w-3.5 text-[var(--ghostops-ink)]" />
                   <input
@@ -668,7 +668,7 @@ export function GhostOpsPage() {
                   onClick={() => void handleQuickCreateChannel()}
                   className="rounded-lg border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15 transition"
                 >
-                  + Init X Channel
+                  + 初始化 X 渠道
                 </button>
               ) : null}
 
@@ -682,7 +682,7 @@ export function GhostOpsPage() {
                 className="inline-flex items-center gap-1 rounded-lg ghostops-primary-shadow bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span>{activeNav === 'sources' ? 'Add Source' : 'Add Material'}</span>
+                <span>{activeNav === 'sources' ? '新增采集源' : '投喂素材'}</span>
               </button>
             </div>
           </div>
@@ -721,14 +721,14 @@ export function GhostOpsPage() {
                   onClick={() => setShowIngest(false)}
                   className="rounded-lg px-3.5 py-1.5 text-xs text-slate-500 hover:bg-slate-200/60"
                 >
-                  Cancel
+                  取消
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleAddMaterial()}
                   className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-white"
                 >
-                  Save to Pool
+                  写入素材池
                 </button>
               </div>
             </div>
@@ -767,14 +767,14 @@ export function GhostOpsPage() {
                   onClick={() => setShowAddSource(false)}
                   className="rounded-lg px-3.5 py-1.5 text-xs text-slate-500 hover:bg-slate-200/60"
                 >
-                  Cancel
+                  取消
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleAddSource()}
                   className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-white"
                 >
-                  Save Source
+                  保存采集源
                 </button>
               </div>
             </div>
@@ -785,10 +785,10 @@ export function GhostOpsPage() {
             {activeNav === 'overview' ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
-                  { label: 'Pending Materials', value: overview?.materialsPending ?? 0, accent: 'text-[var(--ghostops-ink)]' },
-                  { label: 'Pending Review', value: overview?.draftsPendingReview ?? 0, accent: 'text-[#F27474]' },
-                  { label: 'Scheduled', value: overview?.draftsScheduled ?? 0, accent: 'text-primary' },
-                  { label: 'Published', value: overview?.draftsPublished ?? 0, accent: 'text-[#2AC769]' },
+                  { label: '待重组素材', value: overview?.materialsPending ?? 0, accent: 'text-[var(--ghostops-ink)]' },
+                  { label: '待审批草稿', value: overview?.draftsPendingReview ?? 0, accent: 'text-[#F27474]' },
+                  { label: '已排期', value: overview?.draftsScheduled ?? 0, accent: 'text-primary' },
+                  { label: '已发布', value: overview?.draftsPublished ?? 0, accent: 'text-[#2AC769]' },
                 ].map((stat) => (
                   <div
                     key={stat.label}
@@ -807,18 +807,18 @@ export function GhostOpsPage() {
               <div>
                 {/* Table Header Row matching reference image */}
                 <div className="hidden lg:grid grid-cols-[68px_136px_minmax(140px,1fr)_102px_60px_92px_76px] gap-3 px-5 pb-3 text-[12px] font-semibold text-[var(--ghostops-ink)]">
-                  <span>Id ▾</span>
-                  <span>Channel</span>
-                  <span>Content</span>
-                  <span>Date ▾</span>
-                  <span>Risk ▾</span>
-                  <span>Status</span>
-                  <span className="text-right">Action</span>
+                  <span>编号 ▾</span>
+                  <span>渠道</span>
+                  <span>内容预览</span>
+                  <span>排期时间 ▾</span>
+                  <span>风险 ▾</span>
+                  <span>状态</span>
+                  <span className="text-right">操作</span>
                 </div>
 
                 {filteredDrafts.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
-                    No drafts yet. Click <strong>Add Material</strong> or open <strong>Materials</strong> to remix one.
+                    暂无草稿，点击右上角 <strong>投喂素材</strong> 或前往 <strong>素材池</strong> 一键重组。
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -914,8 +914,8 @@ export function GhostOpsPage() {
                                 type="button"
                                 title={
                                   draft.status === 'pending_review' || draft.status === 'draft'
-                                    ? 'Approve & schedule'
-                                    : 'Edit / Publish'
+                                    ? '通过并排期'
+                                    : '编辑 / 发布'
                                 }
                                 onClick={() => {
                                   if (draft.status === 'pending_review' || draft.status === 'draft') {
@@ -936,7 +936,7 @@ export function GhostOpsPage() {
                               </button>
                               <button
                                 type="button"
-                                title="Expand details"
+                                title="展开详情"
                                 onClick={() => setExpandedId(isExpanded ? null : draft.id)}
                                 className={`h-7 w-7 rounded-full flex items-center justify-center transition ${
                                   isSelected
@@ -966,7 +966,7 @@ export function GhostOpsPage() {
                                   />
                                   <input
                                     className="w-full rounded-lg border border-slate-200 bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                                    placeholder="First comment CTA"
+                                    placeholder="首评互动引导文案（CTA）"
                                     value={editCta}
                                     onChange={(e) => setEditCta(e.target.value)}
                                   />
@@ -976,7 +976,7 @@ export function GhostOpsPage() {
                                       onClick={() => setEditingDraftId(null)}
                                       className="rounded-lg px-3 py-1.5 text-slate-500 hover:bg-slate-200/60"
                                     >
-                                      Cancel
+                                      取消
                                     </button>
                                     <button
                                       type="button"
@@ -984,7 +984,7 @@ export function GhostOpsPage() {
                                       className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 font-semibold text-white"
                                     >
                                       <Check className="h-3.5 w-3.5" />
-                                      Save
+                                      保存
                                     </button>
                                   </div>
                                 </div>
@@ -995,7 +995,7 @@ export function GhostOpsPage() {
                                   </p>
                                   {draft.firstCommentCta ? (
                                     <p className="text-slate-500">
-                                      First-comment CTA: {draft.firstCommentCta}
+                                      首评互动 CTA：{draft.firstCommentCta}
                                     </p>
                                   ) : null}
                                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
@@ -1010,7 +1010,7 @@ export function GhostOpsPage() {
                                           onClick={() => void handleApprove(draft.id)}
                                           className="font-semibold text-primary hover:underline"
                                         >
-                                          Approve & Schedule
+                                          通过并排期
                                         </button>
                                       ) : null}
                                       {draft.status === 'scheduled' || draft.status === 'approved' ? (
@@ -1019,7 +1019,7 @@ export function GhostOpsPage() {
                                           onClick={() => void handlePublish(draft.id)}
                                           className="font-semibold text-[#2AC769] hover:underline"
                                         >
-                                          Dry-run Publish
+                                          演练发布
                                         </button>
                                       ) : null}
                                       {draft.status !== 'published' && draft.status !== 'rejected' ? (
@@ -1030,7 +1030,7 @@ export function GhostOpsPage() {
                                             className="inline-flex items-center gap-1 text-[var(--ghostops-ink-sub)] hover:text-primary"
                                           >
                                             <Pencil className="h-3 w-3" />
-                                            Edit
+                                            编辑
                                           </button>
                                           <button
                                             type="button"
@@ -1038,14 +1038,14 @@ export function GhostOpsPage() {
                                             className="inline-flex items-center gap-1 text-primary hover:underline"
                                           >
                                             <RotateCw className="h-3 w-3" />
-                                            Re-remix
+                                            换一版
                                           </button>
                                           <button
                                             type="button"
-                                            onClick={() => void handleReject(draft.id)}
+                                            onClick={() => void handle驳回(draft.id)}
                                             className="text-[#F27474] hover:underline"
                                           >
-                                            Reject
+                                            驳回
                                           </button>
                                         </>
                                       ) : null}
@@ -1067,7 +1067,7 @@ export function GhostOpsPage() {
               <div className="space-y-3">
                 {filteredMaterials.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
-                    Material pool is empty. Click <strong>Add Material</strong> to ingest one.
+                    素材池为空，点击右上角 <strong>投喂素材</strong> 添加第一条热点素材。
                   </div>
                 ) : (
                   filteredMaterials.map((item) => (
@@ -1081,7 +1081,7 @@ export function GhostOpsPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 text-xs text-[var(--ghostops-ink-muted)]">
                           <span className="font-semibold text-[var(--ghostops-ink)]">{item.sourcePlatform}</span>
-                          <span>· Heat {item.heatScore}</span>
+                          <span>· 热度 {item.heatScore}</span>
                           <span>· {item.status}</span>
                         </div>
                         <p className="mt-1 text-xs text-[var(--ghostops-ink-sub)] line-clamp-2">{item.rawText}</p>
@@ -1091,7 +1091,7 @@ export function GhostOpsPage() {
                         onClick={() => void handleRemix(item.id)}
                         className="shrink-0 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition"
                       >
-                        AI CLI Remix
+                        AI CLI 重组
                       </button>
                     </div>
                   ))
@@ -1107,7 +1107,7 @@ export function GhostOpsPage() {
                     onClick={() => void handleQuickCreateChannel()}
                     className="rounded-2xl border border-dashed border-primary/40 py-10 text-sm font-medium text-primary hover:bg-primary/10"
                   >
-                    + Initialize Demo X Channel
+                    + 初始化示例 X 渠道
                   </button>
                 ) : (
                   channels.map((ch, idx) => {
@@ -1120,7 +1120,7 @@ export function GhostOpsPage() {
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
-                              {ch.name || 'Unnamed Channel'}
+                              {ch.name || '未命名渠道'}
                             </p>
                             <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
                               {String(ch.platform ?? 'x').toUpperCase()} · {ch.handle || '@channel'}
@@ -1135,18 +1135,18 @@ export function GhostOpsPage() {
                               })
                             }
                           >
-                            <option value="draft">draft</option>
-                            <option value="approve">approve</option>
-                            <option value="auto">auto</option>
+                            <option value="draft">仅草稿</option>
+                            <option value="approve">需审批</option>
+                            <option value="auto">全自动</option>
                           </select>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ghostops-ink-muted)]">
                           <span>
-                            Window {ch.activeWindowStart ?? '09:30'}–{ch.activeWindowEnd ?? '23:30'}{' '}
-                            · Gap {ch.minIntervalMinutes ?? 90}m
+                            活跃窗口 {ch.activeWindowStart ?? '09:30'}–{ch.activeWindowEnd ?? '23:30'}{' '}
+                            · 最小间隔 {ch.minIntervalMinutes ?? 90} 分钟
                           </span>
                           <div className="flex items-center gap-1.5">
-                            <span>Quota</span>
+                            <span>每日配额</span>
                             <button
                               type="button"
                               onClick={() =>
@@ -1185,7 +1185,7 @@ export function GhostOpsPage() {
               <div className="space-y-3">
                 {!Array.isArray(sources) || sources.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
-                    No sources configured yet. Click <strong>Add Source</strong> to add RSS or Telegram.
+                    暂未配置采集源，点击右上角 <strong>新增采集源</strong> 添加 RSS 或 Telegram 频道。
                   </div>
                 ) : (
                   sources.map((src, idx) => (
@@ -1195,7 +1195,7 @@ export function GhostOpsPage() {
                     >
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
-                          {src.name || 'Unnamed Source'}
+                          {src.name || '未命名采集源'}
                         </p>
                         <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
                           {src.platform ?? 'rss'} · {src.identifier ?? ''}
@@ -1206,7 +1206,7 @@ export function GhostOpsPage() {
                         onClick={() => void handleCollectSource(src.id)}
                         className="shrink-0 rounded-lg border border-primary/35 px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
                       >
-                        Collect Now
+                        立即采集
                       </button>
                     </div>
                   ))
@@ -1218,7 +1218,7 @@ export function GhostOpsPage() {
               <div className="space-y-2.5">
                 {logs.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
-                    No run logs yet.
+                    暂无运行日志。
                   </div>
                 ) : (
                   logs.map((log) => (
@@ -1251,7 +1251,7 @@ export function GhostOpsPage() {
           <footer className="mt-8 pt-4 flex items-center justify-between text-[12px] text-[var(--ghostops-ink-muted)]">
             <span>
               {canPaginate
-                ? `Showing ${String(rangeStart).padStart(2, '0')}-${String(rangeEnd).padStart(2, '0')} of ${activeTotal}`
+                ? `显示第 ${String(rangeStart).padStart(2, '0')}-${String(rangeEnd).padStart(2, '0')} 条，共 ${activeTotal} 条`
                 : `GhostOps · ${cliProvider}`}
             </span>
             {canPaginate ? (

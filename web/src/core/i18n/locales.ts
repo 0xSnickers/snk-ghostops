@@ -1,8 +1,7 @@
 import { safeStorage, storageKey } from '../utils/storage';
 
 /**
- * 三端统一使用 BCP 47 语言代码。
- * Next.js 路由前缀同样使用这些值，例如 `/zh-CN/login`。
+ * 三端统一使用 BCP 47 语言代码；当前项目默认固定中文。
  */
 export const locales = ['zh-CN', 'en-US'] as const;
 
@@ -35,18 +34,8 @@ export function matchLocale(candidate: string | null | undefined): AppLocale | n
   return locales.find((locale) => locale.toLowerCase().split('-')[0] === language) ?? null;
 }
 
-/** 浏览器侧读取语言：本地存储 > 浏览器语言 > 默认语言。 */
+/** 当前默认固定使用中文，暂不跟随浏览器切换英文。 */
 export function getStoredLocale(): AppLocale {
-  const stored = matchLocale(safeStorage.get(LOCALE_STORAGE_KEY));
-  if (stored) return stored;
-
-  if (typeof navigator !== 'undefined') {
-    for (const language of navigator.languages ?? [navigator.language]) {
-      const matched = matchLocale(language);
-      if (matched) return matched;
-    }
-  }
-
   return defaultLocale;
 }
 

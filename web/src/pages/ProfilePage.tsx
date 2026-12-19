@@ -52,7 +52,7 @@ export function ProfilePage() {
           to="/"
           className="ghostops-primary-shadow inline-flex items-center rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white hover:opacity-90 transition"
         >
-          Back to Dashboard
+          返回工作台
         </Link>
       </div>
     </section>

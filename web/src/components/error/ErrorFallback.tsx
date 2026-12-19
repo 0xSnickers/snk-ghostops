@@ -31,12 +31,12 @@ export function ErrorFallback({ onRetry, error }: ErrorFallbackProps) {
         <aside className="w-full md:w-[220px] shrink-0 bg-primary text-white p-8 flex flex-col justify-between gap-6">
           <div>
             <div className="text-[21px] font-semibold tracking-tight">GhostOps</div>
-            <p className="mt-2 text-xs text-white/70">System Status</p>
+            <p className="mt-2 text-xs text-white/70">系统状态</p>
           </div>
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold w-fit">
               <AlertTriangle className="h-3.5 w-3.5" />
-              <span>Runtime Error</span>
+              <span>运行异常</span>
             </div>
             <ThemeSwitcher variant="sidebar" />
           </div>
@@ -44,7 +44,7 @@ export function ErrorFallback({ onRetry, error }: ErrorFallbackProps) {
 
         <section className="flex-1 bg-[var(--ghostops-panel)] p-8 md:p-12 flex flex-col justify-center items-start gap-5 min-w-0">
           <span className="rounded-full bg-rose-500/12 px-3.5 py-1 text-xs font-semibold text-[#F27474]">
-            Unexpected Error
+            页面异常
           </span>
           <div className="space-y-2 max-w-full">
             <h1 className="text-[26px] font-bold tracking-tight text-[var(--ghostops-ink)]">

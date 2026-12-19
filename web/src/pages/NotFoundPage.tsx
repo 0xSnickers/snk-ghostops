@@ -14,12 +14,12 @@ export function NotFoundPage() {
             <Link to="/" className="text-[21px] font-semibold tracking-tight text-white">
               GhostOps
             </Link>
-            <p className="mt-2 text-xs text-white/70">Navigation</p>
+            <p className="mt-2 text-xs text-white/70">页面导航</p>
           </div>
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold w-fit">
               <Compass className="h-3.5 w-3.5" />
-              <span>HTTP 404</span>
+              <span>404 未找到</span>
             </div>
             <ThemeSwitcher variant="sidebar" />
           </div>
