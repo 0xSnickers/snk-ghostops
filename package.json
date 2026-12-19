@@ -1,0 +1,23 @@
+{
+  "name": "snk-ghostops",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI CLI-driven multi-platform social media operations engine (Django 5 + React)",
+  "scripts": {
+    "setup:server": "bash server/scripts/setup.sh && cd server && uv run python manage.py makemigrations ghostops && uv run python manage.py migrate && uv run python manage.py ghostops seed",
+    "setup:web": "npm --prefix web install",
+    "setup": "concurrently -n server,web -c blue,cyan \"npm run setup:server\" \"npm run setup:web\"",
+    "dev:server": "bash server/scripts/dev.sh",
+    "dev:web": "npm --prefix web run dev",
+    "dev:daemon": "cd server && uv run python manage.py ghostops daemon --interval 300 --cli mock --mode dry_run",
+    "dev": "concurrently -k -n server,web -c blue,cyan \"npm run dev:server\" \"npm run dev:web\"",
+    "dev:all": "concurrently -k -n server,web,daemon -c blue,cyan,magenta \"npm run dev:server\" \"npm run dev:web\" \"npm run dev:daemon\"",
+    "test:server": "bash server/scripts/test.sh",
+    "test:web": "npm --prefix web run test",
+    "test": "concurrently -n server,web -c blue,cyan \"npm run test:server\" \"npm run test:web\"",
+    "build:web": "npm --prefix web run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

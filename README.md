@@ -25,6 +25,27 @@ snk-ghostops/
 
 ## 快速启动
 
+### 一键初始化与并行启动（推荐）
+
+在仓库根目录执行：
+
+```bash
+# 1. 安装根目录 concurrently
+npm install
+
+# 2. 并行初始化后端（.env / uv sync / migrate / seed）与前端依赖
+npm run setup
+
+# 3. 并行启动后端 (:9000) + 前端 (:5173)
+npm run dev
+
+# 可选：同时启动后台自动采集/排期守护进程（默认 dry_run 模式）
+npm run dev:all
+```
+
+> 若本地未启动 PostgreSQL，可在 `server/.env` 中注释掉 `DATABASE_URL`，系统会自动回退到本地 SQLite（`server/db.sqlite3`）。
+
+
 ### 后端（`server/`）
 
 ```bash
