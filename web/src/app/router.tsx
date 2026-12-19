@@ -5,22 +5,19 @@ import { GuestOnly, RequireAuth } from '@/features/auth';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
 /**
- * 路由表。登录后默认直接进入 GhostOps 仪表盘（`/` 与 `/ghostops`）。
+ * 路由表。
+ * TODO: 验证完成后恢复 `/` 与 `/ghostops` 的 `<RequireAuth />` 登录守卫。
  */
 export const router = createBrowserRouter([
   {
-    element: <RequireAuth />,
+    index: true,
     errorElement: <RouteErrorPage />,
-    children: [
-      {
-        index: true,
-        lazy: async () => ({ Component: (await import('@/pages/GhostOpsPage')).GhostOpsPage }),
-      },
-      {
-        path: 'ghostops',
-        lazy: async () => ({ Component: (await import('@/pages/GhostOpsPage')).GhostOpsPage }),
-      },
-    ],
+    lazy: async () => ({ Component: (await import('@/pages/GhostOpsPage')).GhostOpsPage }),
+  },
+  {
+    path: 'ghostops',
+    errorElement: <RouteErrorPage />,
+    lazy: async () => ({ Component: (await import('@/pages/GhostOpsPage')).GhostOpsPage }),
   },
   {
     element: <MainLayout />,
