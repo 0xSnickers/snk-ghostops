@@ -5,13 +5,17 @@ import { GuestOnly, RequireAuth } from '@/features/auth';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 
 /**
- * 路由表。`/ghostops` 采用独立全宽蓝色侧边栏仪表盘布局。
+ * 路由表。登录后默认直接进入 GhostOps 仪表盘（`/` 与 `/ghostops`）。
  */
 export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     errorElement: <RouteErrorPage />,
     children: [
+      {
+        index: true,
+        lazy: async () => ({ Component: (await import('@/pages/GhostOpsPage')).GhostOpsPage }),
+      },
       {
         path: 'ghostops',
         lazy: async () => ({ Component: (await import('@/pages/GhostOpsPage')).GhostOpsPage }),
@@ -22,10 +26,6 @@ export const router = createBrowserRouter([
     element: <MainLayout />,
     errorElement: <RouteErrorPage />,
     children: [
-      {
-        index: true,
-        lazy: async () => ({ Component: (await import('@/pages/HomePage')).HomePage }),
-      },
       {
         element: <GuestOnly />,
         children: [
