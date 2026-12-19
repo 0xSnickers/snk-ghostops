@@ -9,14 +9,15 @@ interface ErrorBoundaryProps {
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  error: Error | null;
 }
 
 /** 渲染期错误兜底（路由内错误由 RouteErrorPage 处理）。 */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  override state: ErrorBoundaryState = { hasError: false };
+  override state: ErrorBoundaryState = { hasError: false, error: null };
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
   }
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
@@ -26,11 +27,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     });
   }
 
-  reset = () => this.setState({ hasError: false });
+  reset = () => this.setState({ hasError: false, error: null });
 
   override render() {
     if (this.state.hasError) {
-      return this.props.fallback ?? <ErrorFallback onRetry={this.reset} />;
+      return (
+        this.props.fallback ?? <ErrorFallback error={this.state.error} onRetry={this.reset} />
+      );
     }
 
     return this.props.children;

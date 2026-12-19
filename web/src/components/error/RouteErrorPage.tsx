@@ -15,5 +15,5 @@ export function RouteErrorPage() {
 
   if (isNotFound) return <NotFoundPage />;
 
-  return <ErrorFallback />;
+  return <ErrorFallback error={error} />;
 }

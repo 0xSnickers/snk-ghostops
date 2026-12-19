@@ -133,6 +133,22 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
     (response) => {
       const { data } = response;
 
+      if (typeof data === 'string' && /^\s*<!doctype\s+html|^\s*<html/i.test(data)) {
+        const error = new AppApiError(
+          'API proxy returned HTML instead of JSON. Please ensure the backend server (:9000) is running.',
+          {
+            code: 'INVALID_JSON_RESPONSE',
+            status: response.status,
+          },
+        );
+        report(error, {
+          url: response.config.url,
+          method: response.config.method,
+          source: 'request_failed',
+        });
+        throw error;
+      }
+
       if (isApiResponse(data) && !isSuccessCode(data.code)) {
         const error = new AppApiError(data.message, {
           code: data.code,

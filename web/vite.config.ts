@@ -4,13 +4,15 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite';
 import { themeInitScript } from './src/core/theme/theme';
 
+const DEFAULT_API_PROXY_TARGET = 'http://localhost:9000/api/v1';
+
 /**
  * 当 VITE_API_BASE_URL 是相对路径（如 /api）时，开发环境把它代理到 VITE_API_PROXY_TARGET。
- * 例：/api/users -> http://localhost:9000/api/v1/users
+ * 若本地尚未复制 web/.env，默认回退到 http://localhost:9000/api/v1，避免 /api/* 误落入 SPA index.html。
  */
 function createApiProxy(env: Record<string, string>): Record<string, ProxyOptions> | undefined {
   const apiBase = env.VITE_API_BASE_URL || '/api';
-  const target = env.VITE_API_PROXY_TARGET;
+  const target = env.VITE_API_PROXY_TARGET || DEFAULT_API_PROXY_TARGET;
 
   if (!apiBase.startsWith('/') || !target) return undefined;
 

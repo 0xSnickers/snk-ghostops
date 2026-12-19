@@ -87,12 +87,12 @@ const RISK_LABEL: Record<PostDraft['riskLevel'], string> = {
   high: 'High',
 };
 
-function shortId(id: string): string {
-  return `#${id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
+function shortId(id?: string | null): string {
+  return `#${String(id ?? '').replace(/-/g, '').slice(0, 4).toUpperCase() || '0000'}`;
 }
 
-function platformInitials(platform: string): string {
-  const p = platform.toLowerCase();
+function platformInitials(platform?: string | null): string {
+  const p = String(platform ?? '').toLowerCase();
   if (p === 'x') return 'X';
   if (p === 'telegram') return 'TG';
   if (p === 'xiaohongshu') return '小';
@@ -182,14 +182,24 @@ export function GhostOpsPage() {
       }
 
       if (chsRes.status === 'fulfilled' && Array.isArray(chsRes.value)) {
-        setChannels(chsRes.value);
-        if (chsRes.value.length > 0) {
-          setSelectedChannelId((prev) => prev || chsRes.value[0].id);
+        const validChannels = chsRes.value.filter(
+          (item): item is ChannelAccount => Boolean(item && typeof item === 'object' && 'id' in item),
+        );
+        setChannels(validChannels);
+        if (validChannels.length > 0) {
+          setSelectedChannelId((prev) => prev || validChannels[0].id);
         }
+      } else if (chsRes.status === 'rejected') {
+        failures.push(chsRes.reason instanceof Error ? chsRes.reason.message : 'channels');
       }
 
       if (srcsRes.status === 'fulfilled' && Array.isArray(srcsRes.value)) {
-        setSources(srcsRes.value);
+        const validSources = srcsRes.value.filter(
+          (item): item is SourceConfig => Boolean(item && typeof item === 'object' && 'id' in item),
+        );
+        setSources(validSources);
+      } else if (srcsRes.status === 'rejected') {
+        failures.push(srcsRes.reason instanceof Error ? srcsRes.reason.message : 'sources');
       }
 
       if (matsRes.status === 'fulfilled' && matsRes.value && Array.isArray(matsRes.value.items)) {
@@ -233,9 +243,9 @@ export function GhostOpsPage() {
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         return (
-          d.mainText.toLowerCase().includes(q) ||
-          d.channelName.toLowerCase().includes(q) ||
-          d.channelPlatform.toLowerCase().includes(q)
+          String(d.mainText ?? '').toLowerCase().includes(q) ||
+          String(d.channelName ?? '').toLowerCase().includes(q) ||
+          String(d.channelPlatform ?? '').toLowerCase().includes(q)
         );
       }
       return true;
@@ -246,7 +256,9 @@ export function GhostOpsPage() {
     if (!searchQuery.trim()) return materials;
     const q = searchQuery.trim().toLowerCase();
     return materials.filter(
-      (m) => m.rawText.toLowerCase().includes(q) || m.sourcePlatform.toLowerCase().includes(q),
+      (m) =>
+        String(m.rawText ?? '').toLowerCase().includes(q) ||
+        String(m.sourcePlatform ?? '').toLowerCase().includes(q),
     );
   }, [materials, searchQuery]);
 
@@ -857,7 +869,7 @@ export function GhostOpsPage() {
                                 isSelected ? 'text-white/90' : 'text-[#7C859B]'
                               }`}
                             >
-                              {draft.mainText.replace(/\s+/g, ' ')}
+                              {String(draft.mainText ?? '').replace(/\s+/g, ' ')}
                             </p>
 
                             <span
@@ -1087,7 +1099,7 @@ export function GhostOpsPage() {
 
             {activeNav === 'channels' ? (
               <div className="grid gap-4 md:grid-cols-2">
-                {channels.length === 0 ? (
+                {!Array.isArray(channels) || channels.length === 0 ? (
                   <button
                     type="button"
                     onClick={() => void handleQuickCreateChannel()}
@@ -1096,88 +1108,95 @@ export function GhostOpsPage() {
                     + Initialize Demo X Channel
                   </button>
                 ) : (
-                  channels.map((ch) => (
-                    <div
-                      key={ch.id}
-                      className="rounded-xl border border-[#F2F4F9] bg-white p-5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-[#1C2338]">{ch.name}</p>
-                          <p className="text-xs text-[#9AA2B5]">
-                            {ch.platform.toUpperCase()} · {ch.handle}
-                          </p>
-                        </div>
-                        <select
-                          className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-semibold text-[#0D47F1] outline-none"
-                          value={ch.runMode}
-                          onChange={(e) =>
-                            void handleUpdateChannel(ch.id, {
-                              runMode: e.target.value as 'draft' | 'approve' | 'auto',
-                            })
-                          }
-                        >
-                          <option value="draft">draft</option>
-                          <option value="approve">approve</option>
-                          <option value="auto">auto</option>
-                        </select>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9AA2B5]">
-                        <span>
-                          Window {ch.activeWindowStart}–{ch.activeWindowEnd} · Gap{' '}
-                          {ch.minIntervalMinutes}m
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <span>Quota</span>
-                          <button
-                            type="button"
-                            onClick={() =>
+                  channels.map((ch, idx) => {
+                    const quota = typeof ch.dailyQuota === 'number' ? ch.dailyQuota : 4;
+                    return (
+                      <div
+                        key={ch.id ?? idx}
+                        className="rounded-xl border border-[#F2F4F9] bg-white p-5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[#1C2338] truncate">
+                              {ch.name || 'Unnamed Channel'}
+                            </p>
+                            <p className="text-xs text-[#9AA2B5] truncate">
+                              {String(ch.platform ?? 'x').toUpperCase()} · {ch.handle || '@channel'}
+                            </p>
+                          </div>
+                          <select
+                            className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-semibold text-[#0D47F1] outline-none"
+                            value={ch.runMode ?? 'approve'}
+                            onChange={(e) =>
                               void handleUpdateChannel(ch.id, {
-                                dailyQuota: Math.max(1, ch.dailyQuota - 1),
+                                runMode: e.target.value as 'draft' | 'approve' | 'auto',
                               })
                             }
-                            className="h-6 w-6 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
                           >
-                            -
-                          </button>
-                          <span className="w-5 text-center font-semibold text-[#1C2338]">
-                            {ch.dailyQuota}
+                            <option value="draft">draft</option>
+                            <option value="approve">approve</option>
+                            <option value="auto">auto</option>
+                          </select>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9AA2B5]">
+                          <span>
+                            Window {ch.activeWindowStart ?? '09:30'}–{ch.activeWindowEnd ?? '23:30'}{' '}
+                            · Gap {ch.minIntervalMinutes ?? 90}m
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleUpdateChannel(ch.id, {
-                                dailyQuota: Math.min(20, ch.dailyQuota + 1),
-                              })
-                            }
-                            className="h-6 w-6 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
-                          >
-                            +
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <span>Quota</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleUpdateChannel(ch.id, {
+                                  dailyQuota: Math.max(1, quota - 1),
+                                })
+                              }
+                              className="h-6 w-6 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                            >
+                              -
+                            </button>
+                            <span className="w-5 text-center font-semibold text-[#1C2338]">
+                              {quota}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleUpdateChannel(ch.id, {
+                                  dailyQuota: Math.min(20, quota + 1),
+                                })
+                              }
+                              className="h-6 w-6 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             ) : null}
 
             {activeNav === 'sources' ? (
               <div className="space-y-3">
-                {sources.length === 0 ? (
+                {!Array.isArray(sources) || sources.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[#E4EAF5] py-16 text-center text-sm text-[#9AA2B5]">
                     No sources configured yet. Click <strong>Add Source</strong> to add RSS or Telegram.
                   </div>
                 ) : (
-                  sources.map((src) => (
+                  sources.map((src, idx) => (
                     <div
-                      key={src.id}
+                      key={src.id ?? idx}
                       className="rounded-xl border border-[#F2F4F9] bg-white px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between gap-4"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#1C2338]">{src.name}</p>
+                        <p className="text-sm font-semibold text-[#1C2338] truncate">
+                          {src.name || 'Unnamed Source'}
+                        </p>
                         <p className="text-xs text-[#9AA2B5] truncate">
-                          {src.platform} · {src.identifier}
+                          {src.platform ?? 'rss'} · {src.identifier ?? ''}
                         </p>
                       </div>
                       <button

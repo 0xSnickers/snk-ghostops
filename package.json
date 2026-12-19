@@ -5,7 +5,7 @@
   "description": "AI CLI-driven multi-platform social media operations engine (Django 5 + React)",
   "scripts": {
     "setup:server": "bash server/scripts/setup.sh && cd server && uv run python manage.py makemigrations ghostops && uv run python manage.py migrate && uv run python manage.py ghostops seed",
-    "setup:web": "npm --prefix web install",
+    "setup:web": "(test -f web/.env || cp web/.env.example web/.env) && npm --prefix web install",
     "setup": "concurrently -n server,web -c blue,cyan \"npm run setup:server\" \"npm run setup:web\"",
     "dev:server": "bash server/scripts/dev.sh",
     "dev:web": "npm --prefix web run dev",

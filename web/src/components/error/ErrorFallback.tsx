@@ -3,10 +3,23 @@ import { useTranslation } from 'react-i18next';
 
 interface ErrorFallbackProps {
   onRetry?: () => void;
+  error?: unknown;
 }
 
-export function ErrorFallback({ onRetry }: ErrorFallbackProps) {
+function formatErrorDetail(error: unknown): string | null {
+  if (!error) return null;
+  if (error instanceof Error) return error.message || error.name;
+  if (typeof error === 'string') return error;
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+export function ErrorFallback({ onRetry, error }: ErrorFallbackProps) {
   const { t } = useTranslation();
+  const detail = import.meta.env.DEV ? formatErrorDetail(error) : null;
 
   return (
     <div className="ghostops-backdrop min-h-screen px-4 py-8 md:px-10 flex items-center justify-center">
@@ -29,11 +42,16 @@ export function ErrorFallback({ onRetry }: ErrorFallbackProps) {
           <span className="rounded-full bg-rose-50 px-3.5 py-1 text-xs font-semibold text-[#F27474]">
             Unexpected Error
           </span>
-          <div className="space-y-2">
+          <div className="space-y-2 max-w-full">
             <h1 className="text-[26px] font-bold tracking-tight text-[#1C2338]">
               {t('error.title')}
             </h1>
             <p className="text-sm leading-relaxed text-[#9AA2B5]">{t('error.description')}</p>
+            {detail ? (
+              <pre className="mt-3 max-w-full overflow-x-auto rounded-xl border border-rose-100 bg-rose-50/70 px-3.5 py-2.5 text-xs text-rose-600 whitespace-pre-wrap break-all">
+                {detail}
+              </pre>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
