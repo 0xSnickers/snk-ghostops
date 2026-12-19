@@ -17,6 +17,17 @@ export interface GhostOpsOverview {
   sourcesActive: number;
 }
 
+export interface SourceConfig {
+  id: string;
+  name: string;
+  platform: 'telegram' | 'xiaohongshu' | 'x' | 'rss' | 'manual';
+  sourceType: string;
+  identifier: string;
+  enabled: boolean;
+  configJson: Record<string, unknown>;
+  createdAt: string;
+}
+
 export interface MaterialItem {
   id: string;
   sourcePlatform: string;
@@ -65,4 +76,14 @@ export interface PostDraft {
   externalPostId: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RunLog {
+  id: string;
+  action: string;
+  status: 'ok' | 'error' | 'skipped';
+  targetType: string;
+  targetId: string;
+  detailJson: Record<string, unknown>;
+  createdAt: string;
 }
