@@ -453,7 +453,7 @@ export function GhostOpsPage() {
   return (
     <div className="ghostops-backdrop min-h-screen px-3 py-5 sm:px-6 lg:px-14 lg:py-10 flex items-center justify-center">
       {/* Main Floating Window (overflow-visible allows active blue row to protrude cleanly on desktop) */}
-      <div className="relative w-full max-w-[1260px] min-h-[740px] ghostops-window-shadow rounded-[28px] bg-[var(--ghostops-panel)] flex flex-col lg:flex-row overflow-visible">
+      <div className="relative w-full max-w-[1260px] min-h-[740px] ghostops-window-shadow rounded-[28px] bg-[var(--ghostops-panel)] flex flex-col lg:flex-row overflow-hidden">
         {/* Left Electric Royal-Blue Sidebar */}
         <aside className="w-full lg:w-[212px] shrink-0 bg-primary text-white rounded-t-[28px] lg:rounded-tr-none lg:rounded-l-[28px] flex flex-col justify-between p-5 lg:pt-9 lg:pb-7 lg:pl-6 lg:pr-0">
           <div>
@@ -806,7 +806,7 @@ export function GhostOpsPage() {
             {activeNav === 'drafts' ? (
               <div>
                 {/* Table Header Row matching reference image */}
-                <div className="hidden lg:grid grid-cols-[68px_136px_minmax(140px,1fr)_102px_60px_92px_76px] gap-3 px-5 pb-3 text-[12px] font-semibold text-[var(--ghostops-ink)]">
+                <div className="hidden lg:grid grid-cols-[56px_minmax(96px,1.1fr)_minmax(0,2fr)_88px_46px_74px_68px] gap-2 xl:gap-3 px-4 xl:px-5 pb-3 text-[12px] font-semibold text-[var(--ghostops-ink)]">
                   <span>编号 ▾</span>
                   <span>渠道</span>
                   <span>内容预览</span>
@@ -833,9 +833,9 @@ export function GhostOpsPage() {
                           {/* Row Card — active row protrudes outside right edge like reference image */}
                           <div
                             onClick={() => setSelectedId(draft.id)}
-                            className={`cursor-pointer rounded-xl px-5 py-3.5 grid grid-cols-1 lg:grid-cols-[68px_136px_minmax(140px,1fr)_102px_60px_92px_76px] gap-2.5 lg:gap-3 items-center min-w-0 transition-all duration-200 ${
+                            className={`cursor-pointer rounded-xl px-4 xl:px-5 py-3.5 grid grid-cols-1 lg:grid-cols-[56px_minmax(96px,1.1fr)_minmax(0,2fr)_88px_46px_74px_68px] gap-2.5 lg:gap-2 xl:gap-3 items-center min-w-0 w-full transition-all duration-200 ${
                               isSelected
-                                ? 'relative z-20 ghostops-active-row-shadow bg-primary text-white lg:-mr-7 lg:pr-8'
+                                ? 'relative z-20 ghostops-active-row-shadow bg-primary text-white'
                                 : 'bg-[var(--ghostops-row)] text-[var(--ghostops-ink-sub)] border border-[var(--ghostops-border-soft)] hover:border-primary/35 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)]'
                             }`}
                           >
@@ -907,7 +907,7 @@ export function GhostOpsPage() {
 
                             {/* Action Icons: Gear + Down Chevron matching reference image */}
                             <div
-                              className="flex items-center justify-end gap-2"
+                              className="flex items-center justify-end gap-1.5 shrink-0"
                               onClick={(e) => e.stopPropagation()}
                             >
                               <button
