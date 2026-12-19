@@ -24,6 +24,7 @@ export const zhCN = {
       blue: '蓝色',
       violet: '紫色',
       emerald: '绿色',
+      rose: '玫红',
     },
     colorModeNames: {
       light: '浅色',

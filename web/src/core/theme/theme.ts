@@ -5,9 +5,10 @@ import { safeStorage, storageKey } from '../utils/storage';
  * 颜色通过 CSS 变量覆盖 tokens.css 中的默认值，业务组件不要硬编码主色。
  */
 export const themes = {
-  blue: { primary: '#2563eb', secondary: '#0f766e' },
+  blue: { primary: '#0d47f1', secondary: '#0f766e' },
   violet: { primary: '#7c3aed', secondary: '#0891b2' },
   emerald: { primary: '#059669', secondary: '#4f46e5' },
+  rose: { primary: '#e11d48', secondary: '#6366f1' },
 } as const;
 
 export type AppTheme = keyof typeof themes;

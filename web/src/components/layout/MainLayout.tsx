@@ -2,6 +2,7 @@ import { LayoutGrid, LogIn, User } from 'lucide-react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RouteTracker } from './RouteTracker';
+import { ThemeSwitcher } from './ThemeSwitcher';
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutGrid },
@@ -15,9 +16,9 @@ export function MainLayout() {
   return (
     <div className="ghostops-backdrop min-h-screen px-4 py-6 md:px-12 md:py-10 flex items-center justify-center">
       <RouteTracker />
-      <div className="w-full max-w-[1160px] min-h-[680px] rounded-[28px] bg-white shadow-[0_32px_80px_-24px_rgba(13,71,241,0.18)] flex flex-col lg:flex-row overflow-hidden">
-        {/* Left Electric Royal-Blue Brand Sidebar */}
-        <aside className="w-full lg:w-[220px] shrink-0 bg-[#0D47F1] text-white flex flex-col justify-between p-6 lg:pt-9 lg:pb-7 lg:pl-6 lg:pr-0">
+      <div className="ghostops-window-shadow w-full max-w-[1160px] min-h-[680px] rounded-[28px] bg-[var(--ghostops-panel)] flex flex-col lg:flex-row overflow-hidden">
+        {/* Left Brand Sidebar */}
+        <aside className="w-full lg:w-[220px] shrink-0 bg-primary text-white flex flex-col justify-between p-6 lg:pt-9 lg:pb-7 lg:pl-6 lg:pr-0">
           <div>
             <Link
               to="/"
@@ -51,15 +52,18 @@ export function MainLayout() {
             </nav>
           </div>
 
-          <div className="mt-10 pr-6 flex items-center gap-4 text-[11px] text-white/75">
-            <span className="underline underline-offset-4 decoration-white/40">X</span>
-            <span className="underline underline-offset-4 decoration-white/40">Telegram</span>
-            <span className="underline underline-offset-4 decoration-white/40">RedNote</span>
+          <div className="mt-8 space-y-4 lg:pr-6">
+            <ThemeSwitcher variant="sidebar" />
+            <div className="flex items-center gap-4 text-[11px] text-white/75">
+              <span className="underline underline-offset-4 decoration-white/40">X</span>
+              <span className="underline underline-offset-4 decoration-white/40">Telegram</span>
+              <span className="underline underline-offset-4 decoration-white/40">RedNote</span>
+            </div>
           </div>
         </aside>
 
-        {/* Right Pure-White Content Canvas */}
-        <main className="flex-1 bg-white px-6 py-8 md:px-12 md:py-10 flex flex-col justify-center min-w-0">
+        {/* Right Adaptive Content Canvas */}
+        <main className="flex-1 bg-[var(--ghostops-panel)] px-6 py-8 md:px-12 md:py-10 flex flex-col justify-center min-w-0">
           <Outlet />
         </main>
       </div>

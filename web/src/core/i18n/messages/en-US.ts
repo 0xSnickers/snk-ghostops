@@ -21,6 +21,7 @@ export const enUS: Messages = {
       blue: 'Blue',
       violet: 'Violet',
       emerald: 'Emerald',
+      rose: 'Rose',
     },
     colorModeNames: {
       light: 'Light',

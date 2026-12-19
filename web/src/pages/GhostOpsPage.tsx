@@ -48,6 +48,7 @@ import type {
   SourceConfig,
 } from '@/features/ghostops/types';
 import { useAuth } from '@/features/auth';
+import { ThemeSwitcher } from '@/components/layout/ThemeSwitcher';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 type NavKey = 'overview' | 'drafts' | 'materials' | 'channels' | 'sources' | 'logs';
@@ -452,9 +453,9 @@ export function GhostOpsPage() {
   return (
     <div className="ghostops-backdrop min-h-screen px-3 py-5 sm:px-6 lg:px-14 lg:py-10 flex items-center justify-center">
       {/* Main Floating Window (overflow-visible allows active blue row to protrude cleanly on desktop) */}
-      <div className="relative w-full max-w-[1260px] min-h-[740px] rounded-[28px] bg-white shadow-[0_32px_80px_-24px_rgba(13,71,241,0.18)] flex flex-col lg:flex-row overflow-visible">
+      <div className="relative w-full max-w-[1260px] min-h-[740px] ghostops-window-shadow rounded-[28px] bg-[var(--ghostops-panel)] flex flex-col lg:flex-row overflow-visible">
         {/* Left Electric Royal-Blue Sidebar */}
-        <aside className="w-full lg:w-[212px] shrink-0 bg-[#0D47F1] text-white rounded-t-[28px] lg:rounded-tr-none lg:rounded-l-[28px] flex flex-col justify-between p-5 lg:pt-9 lg:pb-7 lg:pl-6 lg:pr-0">
+        <aside className="w-full lg:w-[212px] shrink-0 bg-primary text-white rounded-t-[28px] lg:rounded-tr-none lg:rounded-l-[28px] flex flex-col justify-between p-5 lg:pt-9 lg:pb-7 lg:pl-6 lg:pr-0">
           <div>
             <div className="pr-6 text-[21px] font-semibold tracking-tight text-white">
               GhostOps
@@ -491,19 +492,20 @@ export function GhostOpsPage() {
         </aside>
 
         {/* Right Pure-White Content Canvas */}
-        <main className="flex-1 bg-white rounded-b-[28px] lg:rounded-bl-none lg:rounded-r-[28px] px-5 py-6 sm:px-8 lg:px-10 lg:py-9 flex flex-col min-w-0">
+        <main className="flex-1 bg-[var(--ghostops-panel)] rounded-b-[28px] lg:rounded-bl-none lg:rounded-r-[28px] px-5 py-6 sm:px-8 lg:px-10 lg:py-9 flex flex-col min-w-0">
           {/* Top Header */}
           <header className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[#1C2338]">
+              <h1 className="text-[28px] leading-tight font-bold tracking-tight text-[var(--ghostops-ink)]">
                 {headerMeta[activeNav].title}
               </h1>
-              <p className="mt-1 text-[13px] text-[#9AA2B5]">
+              <p className="mt-1 text-[13px] text-[var(--ghostops-ink-muted)]">
                 {headerMeta[activeNav].subtitle}
               </p>
             </div>
 
-            <div className="relative flex items-center gap-3">
+            <div className="relative flex items-center gap-2 sm:gap-3">
+              <ThemeSwitcher />
               <button
                 type="button"
                 title="Pending reviews"
@@ -511,7 +513,7 @@ export function GhostOpsPage() {
                   setActiveNav('drafts');
                   setDraftTab('pending_review');
                 }}
-                className="relative h-9 w-9 rounded-full flex items-center justify-center text-[#1C2338] hover:bg-slate-100 transition"
+                className="relative h-9 w-9 rounded-full flex items-center justify-center text-[var(--ghostops-ink)] hover:bg-[var(--ghostops-surface)] transition"
               >
                 <Bell className="h-[18px] w-[18px]" />
                 {(overview?.draftsPendingReview ?? 0) > 0 ? (
@@ -523,7 +525,7 @@ export function GhostOpsPage() {
                 type="button"
                 title="Search"
                 onClick={() => setShowSearch((v) => !v)}
-                className="h-9 w-9 rounded-full flex items-center justify-center text-[#1C2338] hover:bg-slate-100 transition"
+                className="h-9 w-9 rounded-full flex items-center justify-center text-[var(--ghostops-ink)] hover:bg-[var(--ghostops-surface)] transition"
               >
                 <Search className="h-[18px] w-[18px]" />
               </button>
@@ -531,16 +533,16 @@ export function GhostOpsPage() {
               <button
                 type="button"
                 onClick={() => setShowUserMenu((v) => !v)}
-                className="flex items-center gap-1.5 rounded-full pl-1 pr-1.5 py-0.5 hover:bg-slate-100 transition"
+                className="flex items-center gap-1.5 rounded-full pl-1 pr-1.5 py-0.5 hover:bg-[var(--ghostops-surface)] transition"
               >
-                <span className="h-9 w-9 rounded-full bg-[#EEF2FB] text-[#0D47F1] flex items-center justify-center text-xs font-bold">
+                <span className="h-9 w-9 rounded-full bg-[var(--ghostops-pill)] text-primary flex items-center justify-center text-xs font-bold">
                   {(user?.name ?? 'OP').slice(0, 2).toUpperCase()}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </button>
 
               {showUserMenu ? (
-                <div className="absolute right-0 top-12 z-30 w-44 rounded-xl border border-slate-100 bg-white p-2 shadow-xl text-xs">
+                <div className="absolute right-0 top-12 z-30 w-44 rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] p-2 shadow-xl text-xs">
                   <div className="px-2.5 py-1.5 text-slate-400 truncate">{user?.email}</div>
                   <button
                     type="button"
@@ -548,14 +550,14 @@ export function GhostOpsPage() {
                       setShowUserMenu(false);
                       void refresh();
                     }}
-                    className="w-full rounded-lg px-2.5 py-2 text-left text-slate-700 hover:bg-slate-50"
+                    className="w-full rounded-lg px-2.5 py-2 text-left text-[var(--ghostops-ink)] hover:bg-[var(--ghostops-surface)]"
                   >
                     Refresh data {loading ? '...' : ''}
                   </button>
                   <button
                     type="button"
                     onClick={() => void signOut()}
-                    className="w-full rounded-lg px-2.5 py-2 text-left text-rose-500 hover:bg-rose-50 flex items-center gap-1.5"
+                    className="w-full rounded-lg px-2.5 py-2 text-left text-rose-500 hover:bg-rose-500/10 flex items-center gap-1.5"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     Sign out
@@ -566,11 +568,11 @@ export function GhostOpsPage() {
           </header>
 
           {showSearch ? (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-[#F8FAFE] px-3.5 py-2">
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] px-3.5 py-2">
               <Search className="h-4 w-4 text-slate-400" />
               <input
                 autoFocus
-                className="flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+                className="flex-1 bg-transparent text-sm text-[var(--ghostops-ink)] outline-none placeholder:text-slate-400"
                 placeholder="Search content, platform, or channel..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -579,7 +581,7 @@ export function GhostOpsPage() {
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="text-slate-400 hover:text-slate-600"
+                  className="text-slate-400 hover:text-[var(--ghostops-ink-sub)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -588,7 +590,7 @@ export function GhostOpsPage() {
           ) : null}
 
           {error ? (
-            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-600 flex items-center justify-between">
+            <div className="mt-4 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-500 dark:text-rose-300 flex items-center justify-between">
               <span>{error}</span>
               <button type="button" onClick={() => setError(null)}>
                 <X className="h-4 w-4" />
@@ -609,8 +611,8 @@ export function GhostOpsPage() {
                       onClick={() => setDraftTab(tab.key)}
                       className={`relative pb-2 text-[13px] transition ${
                         active
-                          ? 'text-[#1C2338] font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#1C2338] after:rounded-full'
-                          : 'text-[#C2C8D6] hover:text-slate-500 font-medium'
+                          ? 'text-[var(--ghostops-ink)] font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[var(--ghostops-ink)] after:rounded-full'
+                          : 'text-[var(--ghostops-ink-muted)]/70 hover:text-slate-500 font-medium'
                       }`}
                     >
                       {tab.label}
@@ -619,10 +621,10 @@ export function GhostOpsPage() {
                 })}
               </div>
             ) : (
-              <div className="flex items-center gap-2 text-xs text-[#9AA2B5]">
+              <div className="flex items-center gap-2 text-xs text-[var(--ghostops-ink-muted)]">
                 <span>AI CLI</span>
                 <select
-                  className="rounded-lg border border-[#E8ECF4] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1C2338] outline-none"
+                  className="rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] px-2.5 py-1.5 text-xs font-medium text-[var(--ghostops-ink)] outline-none"
                   value={cliProvider}
                   onChange={(e) =>
                     setCliProvider(e.target.value as 'mock' | 'claude' | 'codex' | 'gemini')
@@ -638,24 +640,24 @@ export function GhostOpsPage() {
 
             <div className="flex flex-wrap items-center gap-2.5">
               {/* Signature Date To Date Pills */}
-              <div className="hidden lg:flex items-center gap-2 text-xs text-[#55607B]">
-                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAEFF7] bg-white px-3 py-1.5 shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
-                  <Calendar className="h-3.5 w-3.5 text-[#1C2338]" />
+              <div className="hidden lg:flex items-center gap-2 text-xs text-[var(--ghostops-ink-sub)]">
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] px-3 py-1.5 shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
+                  <Calendar className="h-3.5 w-3.5 text-[var(--ghostops-ink)]" />
                   <input
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-[110px] bg-transparent text-xs font-medium text-[#1C2338] outline-none"
+                    className="w-[110px] bg-transparent text-xs font-medium text-[var(--ghostops-ink)] outline-none"
                   />
                 </label>
-                <span className="font-semibold text-[#1C2338]">To</span>
-                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAEFF7] bg-white px-3 py-1.5 shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
-                  <Calendar className="h-3.5 w-3.5 text-[#1C2338]" />
+                <span className="font-semibold text-[var(--ghostops-ink)]">To</span>
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] px-3 py-1.5 shadow-[0_2px_8px_rgba(15,23,42,0.03)]">
+                  <Calendar className="h-3.5 w-3.5 text-[var(--ghostops-ink)]" />
                   <input
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
-                    className="w-[110px] bg-transparent text-xs font-medium text-[#1C2338] outline-none"
+                    className="w-[110px] bg-transparent text-xs font-medium text-[var(--ghostops-ink)] outline-none"
                   />
                 </label>
               </div>
@@ -664,7 +666,7 @@ export function GhostOpsPage() {
                 <button
                   type="button"
                   onClick={() => void handleQuickCreateChannel()}
-                  className="rounded-lg border border-[#0D47F1]/30 bg-[#0D47F1]/5 px-3 py-1.5 text-xs font-semibold text-[#0D47F1] hover:bg-[#0D47F1]/10 transition"
+                  className="rounded-lg border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15 transition"
                 >
                   + Init X Channel
                 </button>
@@ -677,7 +679,7 @@ export function GhostOpsPage() {
                     ? setShowAddSource((v) => !v)
                     : setShowIngest((v) => !v)
                 }
-                className="inline-flex items-center gap-1 rounded-lg bg-[#0D47F1] px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_8px_18px_-6px_rgba(13,71,241,0.55)] hover:bg-[#0B3ED4] transition"
+                className="inline-flex items-center gap-1 rounded-lg ghostops-primary-shadow bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>{activeNav === 'sources' ? 'Add Source' : 'Add Material'}</span>
@@ -687,10 +689,10 @@ export function GhostOpsPage() {
 
           {/* Collapsible Ingest Drawer */}
           {showIngest ? (
-            <div className="mt-5 rounded-2xl border border-[#EAEFF7] bg-[#F8FAFE] p-4 space-y-3">
+            <div className="mt-5 rounded-2xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] p-4 space-y-3">
               <div className="grid gap-3 md:grid-cols-4">
                 <select
-                  className="rounded-xl border border-[#E4EAF5] bg-white px-3 py-2 text-xs outline-none"
+                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
                   value={sourcePlatform}
                   onChange={(e) => setSourcePlatform(e.target.value)}
                 >
@@ -700,14 +702,14 @@ export function GhostOpsPage() {
                   <option value="manual">手动</option>
                 </select>
                 <input
-                  className="rounded-xl border border-[#E4EAF5] bg-white px-3 py-2 text-xs outline-none md:col-span-3"
+                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none md:col-span-3"
                   placeholder="原帖链接（可选，自动参与指纹去重）"
                   value={sourceUrl}
                   onChange={(e) => setSourceUrl(e.target.value)}
                 />
               </div>
               <textarea
-                className="w-full rounded-xl border border-[#E4EAF5] bg-white px-3 py-2 text-xs outline-none"
+                className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
                 rows={3}
                 placeholder="粘贴热点文案、观点摘要或笔记内容..."
                 value={rawText}
@@ -724,7 +726,7 @@ export function GhostOpsPage() {
                 <button
                   type="button"
                   onClick={() => void handleAddMaterial()}
-                  className="rounded-lg bg-[#0D47F1] px-4 py-1.5 text-xs font-semibold text-white"
+                  className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-white"
                 >
                   Save to Pool
                 </button>
@@ -733,16 +735,16 @@ export function GhostOpsPage() {
           ) : null}
 
           {showAddSource && activeNav === 'sources' ? (
-            <div className="mt-5 rounded-2xl border border-[#EAEFF7] bg-[#F8FAFE] p-4 space-y-3">
+            <div className="mt-5 rounded-2xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] p-4 space-y-3">
               <div className="grid gap-3 md:grid-cols-4">
                 <input
-                  className="rounded-xl border border-[#E4EAF5] bg-white px-3 py-2 text-xs outline-none"
+                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
                   placeholder="采集源名称"
                   value={newSourceName}
                   onChange={(e) => setNewSourceName(e.target.value)}
                 />
                 <select
-                  className="rounded-xl border border-[#E4EAF5] bg-white px-3 py-2 text-xs outline-none"
+                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
                   value={newSourcePlatform}
                   onChange={(e) =>
                     setNewSourcePlatform(e.target.value as 'telegram' | 'xiaohongshu' | 'rss')
@@ -753,7 +755,7 @@ export function GhostOpsPage() {
                   <option value="xiaohongshu">小红书 (RSSHub URL)</option>
                 </select>
                 <input
-                  className="rounded-xl border border-[#E4EAF5] bg-white px-3 py-2 text-xs outline-none md:col-span-2"
+                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none md:col-span-2"
                   placeholder="频道 @username 或 RSS Feed URL"
                   value={newSourceIdentifier}
                   onChange={(e) => setNewSourceIdentifier(e.target.value)}
@@ -770,7 +772,7 @@ export function GhostOpsPage() {
                 <button
                   type="button"
                   onClick={() => void handleAddSource()}
-                  className="rounded-lg bg-[#0D47F1] px-4 py-1.5 text-xs font-semibold text-white"
+                  className="rounded-lg bg-primary px-4 py-1.5 text-xs font-semibold text-white"
                 >
                   Save Source
                 </button>
@@ -783,16 +785,16 @@ export function GhostOpsPage() {
             {activeNav === 'overview' ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
-                  { label: 'Pending Materials', value: overview?.materialsPending ?? 0, accent: 'text-[#1C2338]' },
+                  { label: 'Pending Materials', value: overview?.materialsPending ?? 0, accent: 'text-[var(--ghostops-ink)]' },
                   { label: 'Pending Review', value: overview?.draftsPendingReview ?? 0, accent: 'text-[#F27474]' },
-                  { label: 'Scheduled', value: overview?.draftsScheduled ?? 0, accent: 'text-[#0D47F1]' },
+                  { label: 'Scheduled', value: overview?.draftsScheduled ?? 0, accent: 'text-primary' },
                   { label: 'Published', value: overview?.draftsPublished ?? 0, accent: 'text-[#2AC769]' },
                 ].map((stat) => (
                   <div
                     key={stat.label}
-                    className="rounded-2xl border border-[#F0F3FA] bg-white p-5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.10)]"
+                    className="rounded-2xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] p-5 shadow-[0_6px_24px_-14px_rgba(15,23,42,0.10)]"
                   >
-                    <p className="text-xs font-medium text-[#9AA2B5]">{stat.label}</p>
+                    <p className="text-xs font-medium text-[var(--ghostops-ink-muted)]">{stat.label}</p>
                     <p className={`mt-2 text-3xl font-bold tracking-tight ${stat.accent}`}>
                       {stat.value}
                     </p>
@@ -804,7 +806,7 @@ export function GhostOpsPage() {
             {activeNav === 'drafts' ? (
               <div>
                 {/* Table Header Row matching reference image */}
-                <div className="hidden lg:grid grid-cols-[68px_136px_minmax(140px,1fr)_102px_60px_92px_76px] gap-3 px-5 pb-3 text-[12px] font-semibold text-[#2E3548]">
+                <div className="hidden lg:grid grid-cols-[68px_136px_minmax(140px,1fr)_102px_60px_92px_76px] gap-3 px-5 pb-3 text-[12px] font-semibold text-[var(--ghostops-ink)]">
                   <span>Id ▾</span>
                   <span>Channel</span>
                   <span>Content</span>
@@ -815,7 +817,7 @@ export function GhostOpsPage() {
                 </div>
 
                 {filteredDrafts.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[#E4EAF5] py-16 text-center text-sm text-[#9AA2B5]">
+                  <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
                     No drafts yet. Click <strong>Add Material</strong> or open <strong>Materials</strong> to remix one.
                   </div>
                 ) : (
@@ -833,13 +835,13 @@ export function GhostOpsPage() {
                             onClick={() => setSelectedId(draft.id)}
                             className={`cursor-pointer rounded-xl px-5 py-3.5 grid grid-cols-1 lg:grid-cols-[68px_136px_minmax(140px,1fr)_102px_60px_92px_76px] gap-2.5 lg:gap-3 items-center min-w-0 transition-all duration-200 ${
                               isSelected
-                                ? 'relative z-20 bg-[#0D47F1] text-white shadow-[0_20px_38px_-10px_rgba(13,71,241,0.58)] lg:-mr-7 lg:pr-8'
-                                : 'bg-white text-[#4A5368] border border-[#F2F4F9] hover:border-[#DCE4F5] shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)]'
+                                ? 'relative z-20 ghostops-active-row-shadow bg-primary text-white lg:-mr-7 lg:pr-8'
+                                : 'bg-[var(--ghostops-row)] text-[var(--ghostops-ink-sub)] border border-[var(--ghostops-border-soft)] hover:border-primary/35 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)]'
                             }`}
                           >
                             <span
                               className={`text-[12px] font-medium ${
-                                isSelected ? 'text-white/95' : 'text-[#5A6378]'
+                                isSelected ? 'text-white/95' : 'text-[var(--ghostops-ink-sub)]'
                               }`}
                             >
                               {shortId(draft.id)}
@@ -850,14 +852,14 @@ export function GhostOpsPage() {
                                 className={`h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold ${
                                   isSelected
                                     ? 'bg-white/20 text-white ring-2 ring-white/30'
-                                    : 'bg-[#EEF2FB] text-[#0D47F1]'
+                                    : 'bg-[var(--ghostops-pill)] text-primary'
                                 }`}
                               >
                                 {platformInitials(draft.channelPlatform)}
                               </span>
                               <span
                                 className={`truncate text-[13px] font-medium ${
-                                  isSelected ? 'text-white' : 'text-[#2E3548]'
+                                  isSelected ? 'text-white' : 'text-[var(--ghostops-ink)]'
                                 }`}
                               >
                                 {draft.channelName}
@@ -866,7 +868,7 @@ export function GhostOpsPage() {
 
                             <p
                               className={`truncate text-[12px] ${
-                                isSelected ? 'text-white/90' : 'text-[#7C859B]'
+                                isSelected ? 'text-white/90' : 'text-[var(--ghostops-ink-muted)]'
                               }`}
                             >
                               {String(draft.mainText ?? '').replace(/\s+/g, ' ')}
@@ -874,7 +876,7 @@ export function GhostOpsPage() {
 
                             <span
                               className={`text-[12px] ${
-                                isSelected ? 'text-white/90' : 'text-[#6D768D]'
+                                isSelected ? 'text-white/90' : 'text-[var(--ghostops-ink-muted)]'
                               }`}
                             >
                               {formatShortDate(draft.scheduledAt ?? draft.createdAt)}
@@ -882,7 +884,7 @@ export function GhostOpsPage() {
 
                             <span
                               className={`text-[12px] font-semibold ${
-                                isSelected ? 'text-white' : 'text-[#2E3548]'
+                                isSelected ? 'text-white' : 'text-[var(--ghostops-ink)]'
                               }`}
                             >
                               {RISK_LABEL[draft.riskLevel] ?? draft.riskLevel}
@@ -927,7 +929,7 @@ export function GhostOpsPage() {
                                 className={`h-7 w-7 rounded-full flex items-center justify-center transition ${
                                   isSelected
                                     ? 'bg-white/20 text-white hover:bg-white/30'
-                                    : 'text-[#2E3548] hover:bg-slate-100'
+                                    : 'text-[var(--ghostops-ink)] hover:bg-[var(--ghostops-surface)]'
                                 }`}
                               >
                                 <Settings className="h-3.5 w-3.5" />
@@ -939,7 +941,7 @@ export function GhostOpsPage() {
                                 className={`h-7 w-7 rounded-full flex items-center justify-center transition ${
                                   isSelected
                                     ? 'bg-white/20 text-white hover:bg-white/30'
-                                    : 'text-[#2E3548] hover:bg-slate-100'
+                                    : 'text-[var(--ghostops-ink)] hover:bg-[var(--ghostops-surface)]'
                                 }`}
                               >
                                 <ChevronDown
@@ -953,17 +955,17 @@ export function GhostOpsPage() {
 
                           {/* Expanded Detail / Inline Edit Panel */}
                           {isExpanded ? (
-                            <div className="mx-2 rounded-xl border border-[#EAEFF7] bg-[#F8FAFE] p-4 text-xs text-slate-700 space-y-3">
+                            <div className="mx-2 rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] p-4 text-xs text-[var(--ghostops-ink)] space-y-3">
                               {isEditing ? (
                                 <div className="space-y-2.5">
                                   <textarea
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none"
+                                    className="w-full rounded-lg border border-slate-200 bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
                                     rows={4}
                                     value={editMainText}
                                     onChange={(e) => setEditMainText(e.target.value)}
                                   />
                                   <input
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs outline-none"
+                                    className="w-full rounded-lg border border-slate-200 bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
                                     placeholder="First comment CTA"
                                     value={editCta}
                                     onChange={(e) => setEditCta(e.target.value)}
@@ -979,7 +981,7 @@ export function GhostOpsPage() {
                                     <button
                                       type="button"
                                       onClick={() => void handleSaveEdit(draft.id)}
-                                      className="inline-flex items-center gap-1 rounded-lg bg-[#0D47F1] px-3.5 py-1.5 font-semibold text-white"
+                                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 font-semibold text-white"
                                     >
                                       <Check className="h-3.5 w-3.5" />
                                       Save
@@ -988,7 +990,7 @@ export function GhostOpsPage() {
                                 </div>
                               ) : (
                                 <>
-                                  <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[#2E3548]">
+                                  <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--ghostops-ink)]">
                                     {draft.mainText}
                                   </p>
                                   {draft.firstCommentCta ? (
@@ -1006,7 +1008,7 @@ export function GhostOpsPage() {
                                         <button
                                           type="button"
                                           onClick={() => void handleApprove(draft.id)}
-                                          className="font-semibold text-[#0D47F1] hover:underline"
+                                          className="font-semibold text-primary hover:underline"
                                         >
                                           Approve & Schedule
                                         </button>
@@ -1025,7 +1027,7 @@ export function GhostOpsPage() {
                                           <button
                                             type="button"
                                             onClick={() => handleStartEdit(draft)}
-                                            className="inline-flex items-center gap-1 text-slate-600 hover:text-[#0D47F1]"
+                                            className="inline-flex items-center gap-1 text-[var(--ghostops-ink-sub)] hover:text-primary"
                                           >
                                             <Pencil className="h-3 w-3" />
                                             Edit
@@ -1033,7 +1035,7 @@ export function GhostOpsPage() {
                                           <button
                                             type="button"
                                             onClick={() => void handleReremix(draft.id)}
-                                            className="inline-flex items-center gap-1 text-[#0D47F1] hover:underline"
+                                            className="inline-flex items-center gap-1 text-primary hover:underline"
                                           >
                                             <RotateCw className="h-3 w-3" />
                                             Re-remix
@@ -1064,30 +1066,30 @@ export function GhostOpsPage() {
             {activeNav === 'materials' ? (
               <div className="space-y-3">
                 {filteredMaterials.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[#E4EAF5] py-16 text-center text-sm text-[#9AA2B5]">
+                  <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
                     Material pool is empty. Click <strong>Add Material</strong> to ingest one.
                   </div>
                 ) : (
                   filteredMaterials.map((item) => (
                     <div
                       key={item.id}
-                      className="rounded-xl border border-[#F2F4F9] bg-white px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex flex-col md:flex-row md:items-center gap-4"
+                      className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex flex-col md:flex-row md:items-center gap-4"
                     >
-                      <span className="h-8 w-8 shrink-0 rounded-full bg-[#EEF2FB] text-[#0D47F1] flex items-center justify-center text-xs font-bold">
+                      <span className="h-8 w-8 shrink-0 rounded-full bg-[var(--ghostops-pill)] text-primary flex items-center justify-center text-xs font-bold">
                         {platformInitials(item.sourcePlatform)}
                       </span>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 text-xs text-[#9AA2B5]">
-                          <span className="font-semibold text-[#2E3548]">{item.sourcePlatform}</span>
+                        <div className="flex items-center gap-2 text-xs text-[var(--ghostops-ink-muted)]">
+                          <span className="font-semibold text-[var(--ghostops-ink)]">{item.sourcePlatform}</span>
                           <span>· Heat {item.heatScore}</span>
                           <span>· {item.status}</span>
                         </div>
-                        <p className="mt-1 text-xs text-[#5A6378] line-clamp-2">{item.rawText}</p>
+                        <p className="mt-1 text-xs text-[var(--ghostops-ink-sub)] line-clamp-2">{item.rawText}</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleRemix(item.id)}
-                        className="shrink-0 rounded-lg bg-[#0D47F1] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0B3ED4] transition"
+                        className="shrink-0 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition"
                       >
                         AI CLI Remix
                       </button>
@@ -1103,7 +1105,7 @@ export function GhostOpsPage() {
                   <button
                     type="button"
                     onClick={() => void handleQuickCreateChannel()}
-                    className="rounded-2xl border border-dashed border-[#0D47F1]/40 py-10 text-sm font-medium text-[#0D47F1] hover:bg-[#0D47F1]/5"
+                    className="rounded-2xl border border-dashed border-primary/40 py-10 text-sm font-medium text-primary hover:bg-primary/10"
                   >
                     + Initialize Demo X Channel
                   </button>
@@ -1113,19 +1115,19 @@ export function GhostOpsPage() {
                     return (
                       <div
                         key={ch.id ?? idx}
-                        className="rounded-xl border border-[#F2F4F9] bg-white p-5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] space-y-3"
+                        className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] p-5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] space-y-3"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#1C2338] truncate">
+                            <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
                               {ch.name || 'Unnamed Channel'}
                             </p>
-                            <p className="text-xs text-[#9AA2B5] truncate">
+                            <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
                               {String(ch.platform ?? 'x').toUpperCase()} · {ch.handle || '@channel'}
                             </p>
                           </div>
                           <select
-                            className="rounded-full bg-[#EEF2FB] px-3 py-1 text-xs font-semibold text-[#0D47F1] outline-none"
+                            className="rounded-full bg-[var(--ghostops-pill)] px-3 py-1 text-xs font-semibold text-primary outline-none"
                             value={ch.runMode ?? 'approve'}
                             onChange={(e) =>
                               void handleUpdateChannel(ch.id, {
@@ -1138,7 +1140,7 @@ export function GhostOpsPage() {
                             <option value="auto">auto</option>
                           </select>
                         </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9AA2B5]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ghostops-ink-muted)]">
                           <span>
                             Window {ch.activeWindowStart ?? '09:30'}–{ch.activeWindowEnd ?? '23:30'}{' '}
                             · Gap {ch.minIntervalMinutes ?? 90}m
@@ -1152,11 +1154,11 @@ export function GhostOpsPage() {
                                   dailyQuota: Math.max(1, quota - 1),
                                 })
                               }
-                              className="h-6 w-6 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                              className="h-6 w-6 rounded border border-[var(--ghostops-border)] text-[var(--ghostops-ink-sub)] hover:bg-[var(--ghostops-surface)]"
                             >
                               -
                             </button>
-                            <span className="w-5 text-center font-semibold text-[#1C2338]">
+                            <span className="w-5 text-center font-semibold text-[var(--ghostops-ink)]">
                               {quota}
                             </span>
                             <button
@@ -1166,7 +1168,7 @@ export function GhostOpsPage() {
                                   dailyQuota: Math.min(20, quota + 1),
                                 })
                               }
-                              className="h-6 w-6 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                              className="h-6 w-6 rounded border border-[var(--ghostops-border)] text-[var(--ghostops-ink-sub)] hover:bg-[var(--ghostops-surface)]"
                             >
                               +
                             </button>
@@ -1182,27 +1184,27 @@ export function GhostOpsPage() {
             {activeNav === 'sources' ? (
               <div className="space-y-3">
                 {!Array.isArray(sources) || sources.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[#E4EAF5] py-16 text-center text-sm text-[#9AA2B5]">
+                  <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
                     No sources configured yet. Click <strong>Add Source</strong> to add RSS or Telegram.
                   </div>
                 ) : (
                   sources.map((src, idx) => (
                     <div
                       key={src.id ?? idx}
-                      className="rounded-xl border border-[#F2F4F9] bg-white px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between gap-4"
+                      className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between gap-4"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#1C2338] truncate">
+                        <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
                           {src.name || 'Unnamed Source'}
                         </p>
-                        <p className="text-xs text-[#9AA2B5] truncate">
+                        <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
                           {src.platform ?? 'rss'} · {src.identifier ?? ''}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleCollectSource(src.id)}
-                        className="shrink-0 rounded-lg border border-[#0D47F1]/30 px-3.5 py-1.5 text-xs font-semibold text-[#0D47F1] hover:bg-[#0D47F1]/10"
+                        className="shrink-0 rounded-lg border border-primary/35 px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
                       >
                         Collect Now
                       </button>
@@ -1215,14 +1217,14 @@ export function GhostOpsPage() {
             {activeNav === 'logs' ? (
               <div className="space-y-2.5">
                 {logs.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-[#E4EAF5] py-16 text-center text-sm text-[#9AA2B5]">
+                  <div className="rounded-2xl border border-dashed border-[var(--ghostops-border)] py-16 text-center text-sm text-[var(--ghostops-ink-muted)]">
                     No run logs yet.
                   </div>
                 ) : (
                   logs.map((log) => (
                     <div
                       key={log.id}
-                      className="rounded-xl border border-[#F2F4F9] bg-white px-4 py-3 flex items-center justify-between gap-4 text-xs"
+                      className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-4 py-3 flex items-center justify-between gap-4 text-xs"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
@@ -1230,12 +1232,12 @@ export function GhostOpsPage() {
                             log.status === 'ok' ? 'bg-[#2AC769]' : 'bg-[#F27474]'
                           }`}
                         />
-                        <span className="font-semibold text-[#2E3548] shrink-0">{log.action}</span>
-                        <span className="text-[#9AA2B5] truncate">
+                        <span className="font-semibold text-[var(--ghostops-ink)] shrink-0">{log.action}</span>
+                        <span className="text-[var(--ghostops-ink-muted)] truncate">
                           {JSON.stringify(log.detailJson)}
                         </span>
                       </div>
-                      <span className="shrink-0 text-[#9AA2B5]">
+                      <span className="shrink-0 text-[var(--ghostops-ink-muted)]">
                         {formatShortDate(log.createdAt)}
                       </span>
                     </div>
@@ -1246,7 +1248,7 @@ export function GhostOpsPage() {
           </div>
 
           {/* Bottom Pagination Footer matching reference image */}
-          <footer className="mt-8 pt-4 flex items-center justify-between text-[12px] text-[#9AA2B5]">
+          <footer className="mt-8 pt-4 flex items-center justify-between text-[12px] text-[var(--ghostops-ink-muted)]">
             <span>
               {canPaginate
                 ? `Showing ${String(rangeStart).padStart(2, '0')}-${String(rangeEnd).padStart(2, '0')} of ${activeTotal}`
@@ -1258,7 +1260,7 @@ export function GhostOpsPage() {
                   type="button"
                   disabled={activePage <= 1}
                   onClick={() => changePage(activePage - 1)}
-                  className="p-1 text-[#1C2338] disabled:text-slate-300"
+                  className="p-1 text-[var(--ghostops-ink)] disabled:text-slate-300"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
@@ -1270,8 +1272,8 @@ export function GhostOpsPage() {
                       onClick={() => changePage(num)}
                       className={`px-1.5 text-[12px] ${
                         num === activePage
-                          ? 'font-bold text-[#1C2338]'
-                          : 'text-[#C2C8D6] hover:text-slate-500'
+                          ? 'font-bold text-[var(--ghostops-ink)]'
+                          : 'text-[var(--ghostops-ink-muted)]/70 hover:text-slate-500'
                       }`}
                     >
                       {num}
@@ -1282,7 +1284,7 @@ export function GhostOpsPage() {
                   type="button"
                   disabled={activePage >= activeTotalPages}
                   onClick={() => changePage(activePage + 1)}
-                  className="p-1 text-[#1C2338] disabled:text-slate-300"
+                  className="p-1 text-[var(--ghostops-ink)] disabled:text-slate-300"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>

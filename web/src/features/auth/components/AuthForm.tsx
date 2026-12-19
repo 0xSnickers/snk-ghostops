@@ -70,22 +70,24 @@ export function AuthForm({ mode }: AuthFormProps) {
     fieldErrors[field] ? t(fieldErrors[field]) : null;
 
   return (
-    <section className="mx-auto w-full max-w-[440px] space-y-7 rounded-2xl border border-[#F0F3FA] bg-white p-8 shadow-[0_14px_40px_-18px_rgba(13,71,241,0.16)]">
+    <section className="mx-auto w-full max-w-[440px] space-y-7 rounded-2xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] p-8 shadow-[0_14px_40px_-18px_rgba(15,23,42,0.18)]">
       <div className="space-y-1.5">
-        <span className="inline-flex items-center rounded-full bg-[#EEF2FB] px-3 py-1 text-[11px] font-semibold text-[#0D47F1]">
+        <span className="inline-flex items-center rounded-full bg-[var(--ghostops-pill)] px-3 py-1 text-[11px] font-semibold text-primary">
           GhostOps Studio
         </span>
-        <h1 className="pt-1 text-[26px] font-bold tracking-tight text-[#1C2338]">
+        <h1 className="pt-1 text-[26px] font-bold tracking-tight text-[var(--ghostops-ink)]">
           {t(`auth.${mode}.title`)}
         </h1>
-        <p className="text-[13px] text-[#9AA2B5]">{t(`auth.${mode}.description`)}</p>
+        <p className="text-[13px] text-[var(--ghostops-ink-muted)]">
+          {t(`auth.${mode}.description`)}
+        </p>
       </div>
 
       <form className="space-y-4" noValidate onSubmit={handleSubmit}>
         {isRegister ? (
           <FormField label={t('auth.fields.name')} error={fieldError('name')}>
             <Input
-              className="h-11 rounded-xl border-[#E4EAF5] bg-[#F8FAFE] focus-visible:ring-[#0D47F1]"
+              className="h-11 rounded-xl border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] focus-visible:ring-primary"
               value={values.name}
               autoComplete="name"
               onChange={update('name')}
@@ -95,7 +97,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
         <FormField label={t('auth.fields.email')} error={fieldError('email')}>
           <Input
-            className="h-11 rounded-xl border-[#E4EAF5] bg-[#F8FAFE] focus-visible:ring-[#0D47F1]"
+            className="h-11 rounded-xl border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] focus-visible:ring-primary"
             value={values.email}
             type="email"
             autoComplete="email"
@@ -105,7 +107,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
         <FormField label={t('auth.fields.password')} error={fieldError('password')}>
           <Input
-            className="h-11 rounded-xl border-[#E4EAF5] bg-[#F8FAFE] focus-visible:ring-[#0D47F1]"
+            className="h-11 rounded-xl border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] focus-visible:ring-primary"
             value={values.password}
             type="password"
             autoComplete={isRegister ? 'new-password' : 'current-password'}
@@ -116,14 +118,14 @@ export function AuthForm({ mode }: AuthFormProps) {
         {mutation.error ? (
           <p
             role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-600"
+            className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-500 dark:text-rose-300"
           >
             {getErrorMessage(mutation.error, t('auth.unknownError'))}
           </p>
         ) : null}
 
         <Button
-          className="h-11 w-full rounded-xl bg-[#0D47F1] text-white font-semibold shadow-[0_12px_26px_-8px_rgba(13,71,241,0.55)] hover:bg-[#0B3ED4]"
+          className="ghostops-primary-shadow h-11 w-full rounded-xl bg-primary text-white font-semibold hover:opacity-90"
           type="submit"
           disabled={mutation.isPending}
         >
@@ -132,10 +134,10 @@ export function AuthForm({ mode }: AuthFormProps) {
         </Button>
       </form>
 
-      <p className="text-center text-xs text-[#9AA2B5]">
+      <p className="text-center text-xs text-[var(--ghostops-ink-muted)]">
         {t(`auth.${mode}.alternateText`)}{' '}
         <Link
-          className="font-semibold text-[#0D47F1] underline-offset-4 hover:underline"
+          className="font-semibold text-primary underline-offset-4 hover:underline"
           to={alternateHref}
         >
           {t(`auth.${mode}.alternateAction`)}

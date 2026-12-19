@@ -21,12 +21,14 @@ export function ProfilePage() {
     <section className="mx-auto w-full max-w-[640px] space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-[#1C2338]">
+          <h1 className="text-[26px] font-bold tracking-tight text-[var(--ghostops-ink)]">
             {t('profile.title')}
           </h1>
-          <p className="mt-1 text-[13px] text-[#9AA2B5]">{t('profile.description')}</p>
+          <p className="mt-1 text-[13px] text-[var(--ghostops-ink-muted)]">
+            {t('profile.description')}
+          </p>
         </div>
-        <span className="h-12 w-12 rounded-full bg-[#0D47F1] text-white flex items-center justify-center text-sm font-bold shadow-[0_10px_22px_-6px_rgba(13,71,241,0.5)]">
+        <span className="ghostops-primary-shadow h-12 w-12 rounded-full bg-primary text-white flex items-center justify-center text-sm font-bold">
           {user.name.slice(0, 2).toUpperCase()}
         </span>
       </div>
@@ -35,10 +37,12 @@ export function ProfilePage() {
         {rows.map((row) => (
           <div
             key={row.label}
-            className="rounded-xl border border-[#F2F4F9] bg-white px-5 py-4 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between gap-4 text-sm"
+            className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-4 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.12)] flex items-center justify-between gap-4 text-sm"
           >
-            <span className="text-xs font-medium text-[#9AA2B5]">{row.label}</span>
-            <span className="font-medium text-[#1C2338] truncate">{row.value}</span>
+            <span className="text-xs font-medium text-[var(--ghostops-ink-muted)]">
+              {row.label}
+            </span>
+            <span className="font-medium text-[var(--ghostops-ink)] truncate">{row.value}</span>
           </div>
         ))}
       </div>
@@ -46,7 +50,7 @@ export function ProfilePage() {
       <div>
         <Link
           to="/"
-          className="inline-flex items-center rounded-xl bg-[#0D47F1] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_10px_22px_-8px_rgba(13,71,241,0.55)] hover:bg-[#0B3ED4] transition"
+          className="ghostops-primary-shadow inline-flex items-center rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white hover:opacity-90 transition"
         >
           Back to Dashboard
         </Link>

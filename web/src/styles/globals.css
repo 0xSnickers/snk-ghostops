@@ -4,12 +4,38 @@
 
 /* 项目级全局样式写在这里；颜色、圆角等设计 Token 在 src/core/styles/tokens.css 中统一维护。 */
 
-/* GhostOps 左侧皇家蓝导航栏：激活项右侧上下外凹圆角（仅在桌面端左右分栏时生效） */
+:root {
+  --ghostops-panel: #ffffff;
+  --ghostops-surface: #f8fafe;
+  --ghostops-row: #ffffff;
+  --ghostops-border: #e4eaf5;
+  --ghostops-border-soft: #f0f3fa;
+  --ghostops-ink: #1c2338;
+  --ghostops-ink-sub: #4a5368;
+  --ghostops-ink-muted: #9aa2b5;
+  --ghostops-pill: color-mix(in srgb, var(--primary) 10%, #ffffff);
+  --ghostops-backdrop-bg: #e8eef8;
+}
+
+.dark {
+  --ghostops-panel: #0f172a;
+  --ghostops-surface: #162033;
+  --ghostops-row: #141e33;
+  --ghostops-border: #25334d;
+  --ghostops-border-soft: #1d2a42;
+  --ghostops-ink: #f1f5f9;
+  --ghostops-ink-sub: #cbd5e1;
+  --ghostops-ink-muted: #94a3b8;
+  --ghostops-pill: color-mix(in srgb, var(--primary) 22%, #0f172a);
+  --ghostops-backdrop-bg: #070d19;
+}
+
+/* GhostOps 左侧品牌导航栏：激活项右侧上下外凹圆角（随主题色与明暗模式自适应） */
 .ghostops-nav-active {
   position: relative;
   z-index: 10;
-  background-color: #ffffff;
-  color: #0d47f1;
+  background-color: var(--ghostops-panel);
+  color: var(--primary);
   border-radius: 9999px;
 }
 
@@ -31,20 +57,40 @@
 
   .ghostops-nav-active::before {
     top: -22px;
-    background: radial-gradient(circle at 0 0, transparent 22px, #ffffff 22.5px);
+    background: radial-gradient(circle at 0 0, transparent 22px, var(--ghostops-panel) 22.5px);
   }
 
   .ghostops-nav-active::after {
     bottom: -22px;
-    background: radial-gradient(circle at 0 22px, transparent 22px, #ffffff 22.5px);
+    background: radial-gradient(circle at 0 22px, transparent 22px, var(--ghostops-panel) 22.5px);
   }
 }
 
-/* GhostOps 柔和浅蓝背景画布（防横向溢出） */
+/* GhostOps 背景画布（防横向溢出，随主题色与明暗模式自适应） */
 .ghostops-backdrop {
   overflow-x: hidden;
   background:
-    radial-gradient(circle at 88% 82%, rgba(199, 212, 238, 0.55) 0%, transparent 45%),
-    radial-gradient(circle at 12% 18%, rgba(214, 226, 248, 0.55) 0%, transparent 42%),
-    #e8eef8;
+    radial-gradient(
+      circle at 88% 82%,
+      color-mix(in srgb, var(--primary) 15%, transparent) 0%,
+      transparent 45%
+    ),
+    radial-gradient(
+      circle at 12% 18%,
+      color-mix(in srgb, var(--primary) 11%, transparent) 0%,
+      transparent 42%
+    ),
+    var(--ghostops-backdrop-bg);
+}
+
+.ghostops-window-shadow {
+  box-shadow: 0 32px 80px -24px color-mix(in srgb, var(--primary) 22%, rgba(2, 6, 23, 0.25));
+}
+
+.ghostops-primary-shadow {
+  box-shadow: 0 12px 26px -8px color-mix(in srgb, var(--primary) 58%, transparent);
+}
+
+.ghostops-active-row-shadow {
+  box-shadow: 0 20px 38px -10px color-mix(in srgb, var(--primary) 60%, transparent);
 }
