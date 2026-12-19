@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { useAuth } from '@/features/auth';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
-/** 需要登录的页面示例（在 router.tsx 的 RequireAuth 分组中注册）。 */
 export function ProfilePage() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -10,22 +10,47 @@ export function ProfilePage() {
 
   if (!user) return null;
 
+  const rows = [
+    { label: t('profile.fields.id'), value: user.id },
+    { label: t('auth.fields.name'), value: user.name },
+    { label: t('auth.fields.email'), value: user.email ?? '—' },
+    { label: t('profile.fields.role'), value: user.role },
+  ];
+
   return (
-    <section className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold">{t('profile.title')}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t('profile.description')}</p>
+    <section className="mx-auto w-full max-w-[640px] space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-[26px] font-bold tracking-tight text-[#1C2338]">
+            {t('profile.title')}
+          </h1>
+          <p className="mt-1 text-[13px] text-[#9AA2B5]">{t('profile.description')}</p>
+        </div>
+        <span className="h-12 w-12 rounded-full bg-[#0D47F1] text-white flex items-center justify-center text-sm font-bold shadow-[0_10px_22px_-6px_rgba(13,71,241,0.5)]">
+          {user.name.slice(0, 2).toUpperCase()}
+        </span>
       </div>
-      <dl className="grid max-w-md grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-lg border bg-card p-4 text-sm">
-        <dt className="text-muted-foreground">{t('profile.fields.id')}</dt>
-        <dd>{user.id}</dd>
-        <dt className="text-muted-foreground">{t('auth.fields.name')}</dt>
-        <dd>{user.name}</dd>
-        <dt className="text-muted-foreground">{t('auth.fields.email')}</dt>
-        <dd>{user.email ?? '—'}</dd>
-        <dt className="text-muted-foreground">{t('profile.fields.role')}</dt>
-        <dd>{user.role}</dd>
-      </dl>
+
+      <div className="space-y-3">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="rounded-xl border border-[#F2F4F9] bg-white px-5 py-4 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between gap-4 text-sm"
+          >
+            <span className="text-xs font-medium text-[#9AA2B5]">{row.label}</span>
+            <span className="font-medium text-[#1C2338] truncate">{row.value}</span>
+          </div>
+        ))}
+      </div>
+
+      <div>
+        <Link
+          to="/"
+          className="inline-flex items-center rounded-xl bg-[#0D47F1] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_10px_22px_-8px_rgba(13,71,241,0.55)] hover:bg-[#0B3ED4] transition"
+        >
+          Back to Dashboard
+        </Link>
+      </div>
     </section>
   );
 }

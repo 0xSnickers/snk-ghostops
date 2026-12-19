@@ -70,21 +70,32 @@ export function AuthForm({ mode }: AuthFormProps) {
     fieldErrors[field] ? t(fieldErrors[field]) : null;
 
   return (
-    <section className="mx-auto w-full max-w-md space-y-6 rounded-lg border bg-card p-6 shadow-sm">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">{t(`auth.${mode}.title`)}</h1>
-        <p className="text-sm text-muted-foreground">{t(`auth.${mode}.description`)}</p>
+    <section className="mx-auto w-full max-w-[440px] space-y-7 rounded-2xl border border-[#F0F3FA] bg-white p-8 shadow-[0_14px_40px_-18px_rgba(13,71,241,0.16)]">
+      <div className="space-y-1.5">
+        <span className="inline-flex items-center rounded-full bg-[#EEF2FB] px-3 py-1 text-[11px] font-semibold text-[#0D47F1]">
+          GhostOps Studio
+        </span>
+        <h1 className="pt-1 text-[26px] font-bold tracking-tight text-[#1C2338]">
+          {t(`auth.${mode}.title`)}
+        </h1>
+        <p className="text-[13px] text-[#9AA2B5]">{t(`auth.${mode}.description`)}</p>
       </div>
 
       <form className="space-y-4" noValidate onSubmit={handleSubmit}>
         {isRegister ? (
           <FormField label={t('auth.fields.name')} error={fieldError('name')}>
-            <Input value={values.name} autoComplete="name" onChange={update('name')} />
+            <Input
+              className="h-11 rounded-xl border-[#E4EAF5] bg-[#F8FAFE] focus-visible:ring-[#0D47F1]"
+              value={values.name}
+              autoComplete="name"
+              onChange={update('name')}
+            />
           </FormField>
         ) : null}
 
         <FormField label={t('auth.fields.email')} error={fieldError('email')}>
           <Input
+            className="h-11 rounded-xl border-[#E4EAF5] bg-[#F8FAFE] focus-visible:ring-[#0D47F1]"
             value={values.email}
             type="email"
             autoComplete="email"
@@ -94,6 +105,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
         <FormField label={t('auth.fields.password')} error={fieldError('password')}>
           <Input
+            className="h-11 rounded-xl border-[#E4EAF5] bg-[#F8FAFE] focus-visible:ring-[#0D47F1]"
             value={values.password}
             type="password"
             autoComplete={isRegister ? 'new-password' : 'current-password'}
@@ -104,22 +116,26 @@ export function AuthForm({ mode }: AuthFormProps) {
         {mutation.error ? (
           <p
             role="alert"
-            className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-600"
           >
             {getErrorMessage(mutation.error, t('auth.unknownError'))}
           </p>
         ) : null}
 
-        <Button className="w-full" type="submit" disabled={mutation.isPending}>
+        <Button
+          className="h-11 w-full rounded-xl bg-[#0D47F1] text-white font-semibold shadow-[0_12px_26px_-8px_rgba(13,71,241,0.55)] hover:bg-[#0B3ED4]"
+          type="submit"
+          disabled={mutation.isPending}
+        >
           {mutation.isPending ? <Loader2 className="animate-spin" /> : <Icon />}
           {t(`auth.${mode}.submit`)}
         </Button>
       </form>
 
-      <p className="text-sm text-muted-foreground">
+      <p className="text-center text-xs text-[#9AA2B5]">
         {t(`auth.${mode}.alternateText`)}{' '}
         <Link
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          className="font-semibold text-[#0D47F1] underline-offset-4 hover:underline"
           to={alternateHref}
         >
           {t(`auth.${mode}.alternateAction`)}
