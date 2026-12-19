@@ -1,0 +1,120 @@
+"""Tests for GhostOps pure logic (scheduler, remix, deduplication) and REST API."""
+
+from datetime import datetime, timezone
+import random
+
+import pytest
+
+from apps.ghostops.models import compute_material_fingerprint
+from apps.ghostops.remix import _extract_json_block, remix_material
+from apps.ghostops.scheduler import compute_next_slot
+
+
+def test_material_fingerprint_normalizes_url_and_whitespace():
+    a = compute_material_fingerprint(
+        "xiaohongshu", "https://example.com/p/1?xhs_token=abc", "Hello   world"
+    )
+    b = compute_material_fingerprint("Xiaohongshu", "https://example.com/p/1/", "hello world")
+    assert a == b
+
+
+def test_extract_json_block_handles_markdown_fence():
+    raw = 'Here is the result:\n```json\n{"mainText": "hi", "riskLevel": "low"}\n```'
+    parsed = _extract_json_block(raw)
+    assert parsed["mainText"] == "hi"
+
+
+def test_remix_mock_flags_high_risk_keywords():
+    res = remix_material(raw_text="某项目宣称稳赚保本高收益", platform="x", provider="mock")
+    assert res.risk_level == "high"
+    assert res.main_text
+    assert res.first_comment_cta
+
+
+def test_compute_next_slot_respects_min_interval_and_avoids_exact_minute():
+    now = datetime(2026, 12, 19, 10, 0, 0, tzinfo=timezone.utc)
+    rng = random.Random(42)
+    first = compute_next_slot(
+        now=now,
+        active_window_start="09:30",
+        active_window_end="23:30",
+        daily_quota=4,
+        min_interval_minutes=90,
+        jitter_minutes=15,
+        existing_slots=[],
+        rng=rng,
+    )
+    second = compute_next_slot(
+        now=now,
+        active_window_start="09:30",
+        active_window_end="23:30",
+        daily_quota=4,
+        min_interval_minutes=90,
+        jitter_minutes=15,
+        existing_slots=[first],
+        rng=rng,
+    )
+    assert (second - first).total_seconds() >= 90 * 60
+    assert first.second != 0
+
+
+@pytest.mark.django_db
+def test_ghostops_full_api_lifecycle(client, member_token):
+    auth = {"HTTP_AUTHORIZATION": f"Bearer {member_token}"}
+
+    ch_res = client.post(
+        "/api/v1/ghostops/channels",
+        {"name": "Main X", "platform": "x", "handle": "@demo_x", "runMode": "approve"},
+        format="json",
+        **auth,
+    )
+    assert ch_res.status_code == 201
+    channel_id = ch_res.json()["data"]["id"]
+
+    mat_res = client.post(
+        "/api/v1/ghostops/materials",
+        {"sourcePlatform": "telegram", "rawText": "AI CLI 自动化工作流实测很顺手", "heatScore": 88.5},
+        format="json",
+        **auth,
+    )
+    assert mat_res.status_code == 201
+    material_id = mat_res.json()["data"]["id"]
+
+    dup_res = client.post(
+        "/api/v1/ghostops/materials",
+        {"sourcePlatform": "telegram", "rawText": "AI CLI 自动化工作流实测很顺手"},
+        format="json",
+        **auth,
+    )
+    assert dup_res.status_code == 409
+    assert dup_res.json()["code"] == "DUPLICATE_MATERIAL"
+
+    remix_res = client.post(
+        f"/api/v1/ghostops/materials/{material_id}/remix",
+        {"channelId": channel_id, "cliProvider": "mock"},
+        format="json",
+        **auth,
+    )
+    assert remix_res.status_code == 201
+    draft = remix_res.json()["data"]
+    assert draft["status"] == "pending_review"
+
+    approve_res = client.post(
+        f"/api/v1/ghostops/drafts/{draft['id']}/approve",
+        {"schedule": True},
+        format="json",
+        **auth,
+    )
+    assert approve_res.status_code == 200
+    assert approve_res.json()["data"]["status"] == "scheduled"
+    assert approve_res.json()["data"]["scheduledAt"] is not None
+
+    pub_res = client.post(
+        f"/api/v1/ghostops/drafts/{draft['id']}/publish",
+        {"mode": "dry_run"},
+        format="json",
+        **auth,
+    )
+    assert pub_res.status_code == 200
+    assert pub_res.json()["data"]["status"] == "published"
+    assert pub_res.json()["data"]["externalPostId"].startswith("dry-x-")

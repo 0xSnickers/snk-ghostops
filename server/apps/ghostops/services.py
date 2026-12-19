@@ -1,0 +1,395 @@
+"""Core business logic orchestration for GhostOps."""
+
+import uuid
+
+from django.utils import timezone
+
+from apps.core.exceptions import AppError
+
+from .models import (
+    ChannelAccount,
+    Material,
+    PostDraft,
+    RunLog,
+    SourceConfig,
+    StyleProfile,
+    compute_material_fingerprint,
+)
+from .publishers import publish_draft as run_publisher
+from .remix import remix_material as run_remix
+from .scheduler import compute_next_slot
+
+
+def _log(action: str, status: str = "ok", target_type: str = "", target_id: str = "", detail: dict | None = None):
+    return RunLog.objects.create(
+        action=action,
+        status=status,
+        target_type=target_type,
+        target_id=str(target_id) if target_id else "",
+        detail_json=detail or {},
+    )
+
+
+def get_overview() -> dict:
+    return {
+        "materialsPending": Material.objects.filter(status="pending").count(),
+        "draftsPendingReview": PostDraft.objects.filter(status="pending_review").count(),
+        "draftsScheduled": PostDraft.objects.filter(status="scheduled").count(),
+        "draftsPublished": PostDraft.objects.filter(status="published").count(),
+        "channelsActive": ChannelAccount.objects.filter(enabled=True).count(),
+        "sourcesActive": SourceConfig.objects.filter(enabled=True).count(),
+    }
+
+
+def list_sources() -> list[SourceConfig]:
+    return list(SourceConfig.objects.all())
+
+
+def create_source(data: dict) -> SourceConfig:
+    source = SourceConfig.objects.create(
+        name=data["name"],
+        platform=data["platform"],
+        source_type=data.get("sourceType", "channel"),
+        identifier=data["identifier"],
+        enabled=data.get("enabled", True),
+        config_json=data.get("configJson", {}),
+    )
+    _log("source.create", target_type="source", target_id=source.id, detail={"platform": source.platform})
+    return source
+
+
+def list_materials(page: int, limit: int, status: str = "", platform: str = "") -> tuple[list[Material], int]:
+    qs = Material.objects.all()
+    if status:
+        qs = qs.filter(status=status)
+    if platform:
+        qs = qs.filter(source_platform=platform)
+    total = qs.count()
+    offset = (page - 1) * limit
+    return list(qs[offset : offset + limit]), total
+
+
+def create_material(data: dict) -> Material:
+    platform = data["sourcePlatform"]
+    url = data.get("sourceUrl", "")
+    raw_text = data["rawText"]
+    fingerprint = compute_material_fingerprint(platform, url, raw_text)
+    if Material.objects.filter(fingerprint=fingerprint).exists():
+        raise AppError.conflict("DUPLICATE_MATERIAL", "Duplicate material already ingested")
+    material = Material.objects.create(
+        source_platform=platform,
+        source_url=url,
+        fingerprint=fingerprint,
+        raw_text=raw_text,
+        media_urls=data.get("mediaUrls", []),
+        heat_score=data.get("heatScore", 0.0),
+    )
+    _log("material.ingest", target_type="material", target_id=material.id, detail={"platform": platform})
+    return material
+
+
+def list_styles() -> list[StyleProfile]:
+    return list(StyleProfile.objects.all())
+
+
+def create_style(data: dict) -> StyleProfile:
+    style = StyleProfile.objects.create(
+        slug=data["slug"],
+        name=data["name"],
+        target_platform=data.get("targetPlatform", "x"),
+        system_prompt=data["systemPrompt"],
+        forbidden_tags=data.get("forbiddenTags", True),
+        is_active=data.get("isActive", True),
+    )
+    return style
+
+
+def list_channels() -> list[ChannelAccount]:
+    return list(ChannelAccount.objects.all())
+
+
+def create_channel(data: dict) -> ChannelAccount:
+    channel = ChannelAccount.objects.create(
+        name=data["name"],
+        platform=data.get("platform", "x"),
+        handle=data["handle"],
+        run_mode=data.get("runMode", "approve"),
+        daily_quota=data.get("dailyQuota", 4),
+        active_window_start=data.get("activeWindowStart", "09:30"),
+        active_window_end=data.get("activeWindowEnd", "23:30"),
+        min_interval_minutes=data.get("minIntervalMinutes", 90),
+        jitter_minutes=data.get("jitterMinutes", 25),
+        enabled=data.get("enabled", True),
+    )
+    return channel
+
+
+def update_channel(channel_id: uuid.UUID, changes: dict) -> ChannelAccount:
+    channel = ChannelAccount.objects.filter(id=channel_id).first()
+    if channel is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Channel not found")
+    field_map = {
+        "name": "name",
+        "handle": "handle",
+        "runMode": "run_mode",
+        "dailyQuota": "daily_quota",
+        "activeWindowStart": "active_window_start",
+        "activeWindowEnd": "active_window_end",
+        "minIntervalMinutes": "min_interval_minutes",
+        "jitterMinutes": "jitter_minutes",
+        "enabled": "enabled",
+    }
+    for api_key, model_key in field_map.items():
+        if api_key in changes:
+            setattr(channel, model_key, changes[api_key])
+    channel.save()
+    return channel
+
+
+def remix_material_to_draft(
+    material_id: uuid.UUID,
+    channel_id: uuid.UUID,
+    style_id: uuid.UUID | None = None,
+    cli_provider: str = "mock",
+) -> PostDraft:
+    material = Material.objects.filter(id=material_id).first()
+    if material is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Material not found")
+    channel = ChannelAccount.objects.filter(id=channel_id).first()
+    if channel is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Channel not found")
+
+    style = None
+    if style_id:
+        style = StyleProfile.objects.filter(id=style_id).first()
+        if style is None:
+            raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Style profile not found")
+    else:
+        style = StyleProfile.objects.filter(target_platform=channel.platform, is_active=True).first()
+
+    try:
+        result = run_remix(
+            raw_text=material.raw_text,
+            platform=channel.platform,
+            style_prompt=(
+                style.system_prompt
+                if style
+                else "短句换行、自然活人感、有观点反差、结尾留轻量互动钩子。"
+            ),
+            forbidden_tags=style.forbidden_tags if style else (channel.platform == "x"),
+            provider=cli_provider,
+            has_media=bool(material.media_urls),
+        )
+    except Exception as exc:
+        _log("draft.remix", status="error", target_type="material", target_id=material.id, detail={"error": str(exc)})
+        raise AppError("AI_CLI_FAILED", f"AI CLI failed: {exc}", status=502) from exc
+
+    status = "pending_review"
+    scheduled_at = None
+    if channel.run_mode == "draft":
+        status = "draft"
+    elif channel.run_mode == "auto" and result.risk_level == "low":
+        scheduled_at = _allocate_slot(channel)
+        status = "scheduled"
+
+    draft = PostDraft.objects.create(
+        material=material,
+        channel=channel,
+        style=style,
+        main_text=result.main_text,
+        first_comment_cta=result.first_comment_cta,
+        media_strategy=result.media_strategy,
+        media_paths=list(material.media_urls),
+        topic_tags=result.topic_tags,
+        risk_level=result.risk_level,
+        risk_reason=result.risk_reason,
+        cli_provider=result.provider,
+        status=status,
+        scheduled_at=scheduled_at,
+    )
+    material.status = "remixed"
+    material.save(update_fields=["status", "updated_at"])
+    _log(
+        "draft.remix",
+        target_type="draft",
+        target_id=draft.id,
+        detail={"provider": result.provider, "riskLevel": result.risk_level, "status": status},
+    )
+    return draft
+
+
+def _allocate_slot(channel: ChannelAccount):
+    existing = list(
+        PostDraft.objects.filter(
+            channel=channel,
+            status__in=["scheduled", "published"],
+            scheduled_at__isnull=False,
+        ).values_list("scheduled_at", flat=True)
+    )
+    return compute_next_slot(
+        now=timezone.now(),
+        active_window_start=channel.active_window_start,
+        active_window_end=channel.active_window_end,
+        daily_quota=channel.daily_quota,
+        min_interval_minutes=channel.min_interval_minutes,
+        jitter_minutes=channel.jitter_minutes,
+        existing_slots=existing,
+    )
+
+
+def list_drafts(page: int, limit: int, status: str = "", channel_id=None) -> tuple[list[PostDraft], int]:
+    qs = PostDraft.objects.select_related("channel")
+    if status:
+        qs = qs.filter(status=status)
+    if channel_id:
+        qs = qs.filter(channel_id=channel_id)
+    total = qs.count()
+    offset = (page - 1) * limit
+    return list(qs[offset : offset + limit]), total
+
+
+def update_draft(draft_id: uuid.UUID, changes: dict) -> PostDraft:
+    draft = PostDraft.objects.select_related("channel").filter(id=draft_id).first()
+    if draft is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Draft not found")
+    if draft.status in {"published", "rejected"}:
+        raise AppError("INVALID_STATE_TRANSITION", "Cannot edit a published or rejected draft", 400)
+    if "mainText" in changes:
+        draft.main_text = changes["mainText"]
+    if "firstCommentCta" in changes:
+        draft.first_comment_cta = changes["firstCommentCta"]
+    draft.save()
+    return draft
+
+
+def approve_draft(draft_id: uuid.UUID, schedule: bool = True) -> PostDraft:
+    draft = PostDraft.objects.select_related("channel").filter(id=draft_id).first()
+    if draft is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Draft not found")
+    if draft.status not in {"draft", "pending_review", "rejected", "approved"}:
+        raise AppError("INVALID_STATE_TRANSITION", "Draft cannot be approved in current state", 400)
+
+    if schedule:
+        draft.scheduled_at = _allocate_slot(draft.channel)
+        draft.status = "scheduled"
+    else:
+        draft.status = "approved"
+    draft.save()
+    _log(
+        "draft.approve",
+        target_type="draft",
+        target_id=draft.id,
+        detail={"status": draft.status, "scheduledAt": draft.scheduled_at.isoformat() if draft.scheduled_at else None},
+    )
+    return draft
+
+
+def reject_draft(draft_id: uuid.UUID) -> PostDraft:
+    draft = PostDraft.objects.select_related("channel").filter(id=draft_id).first()
+    if draft is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Draft not found")
+    if draft.status == "published":
+        raise AppError("INVALID_STATE_TRANSITION", "Cannot reject a published draft", 400)
+    draft.status = "rejected"
+    draft.scheduled_at = None
+    draft.save()
+    _log("draft.reject", target_type="draft", target_id=draft.id)
+    return draft
+
+
+def publish_single_draft(draft_id: uuid.UUID, mode: str = "dry_run") -> PostDraft:
+    draft = PostDraft.objects.select_related("channel").filter(id=draft_id).first()
+    if draft is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Draft not found")
+    if draft.status == "published":
+        raise AppError("INVALID_STATE_TRANSITION", "Draft is already published", 400)
+
+    result = run_publisher(
+        platform=draft.channel.platform,
+        handle=draft.channel.handle,
+        main_text=draft.main_text,
+        first_comment_cta=draft.first_comment_cta,
+        media_paths=draft.media_paths,
+        mode=mode,
+    )
+    if result.success:
+        draft.status = "published"
+        draft.published_at = timezone.now()
+        draft.external_post_id = result.external_post_id
+        draft.save()
+        _log(
+            "draft.publish",
+            target_type="draft",
+            target_id=draft.id,
+            detail={"mode": result.mode, "externalPostId": result.external_post_id, "detail": result.detail},
+        )
+    else:
+        draft.status = "failed"
+        draft.save()
+        _log("draft.publish", status="error", target_type="draft", target_id=draft.id, detail={"detail": result.detail})
+    return draft
+
+
+def run_due_scheduled(mode: str = "dry_run") -> list[PostDraft]:
+    due = list(
+        PostDraft.objects.select_related("channel").filter(
+            status="scheduled",
+            scheduled_at__lte=timezone.now(),
+        )
+    )
+    published: list[PostDraft] = []
+    for draft in due:
+        published.append(publish_single_draft(draft.id, mode=mode))
+    return published
+
+
+def list_logs(page: int, limit: int) -> tuple[list[RunLog], int]:
+    qs = RunLog.objects.all()
+    total = qs.count()
+    offset = (page - 1) * limit
+    return list(qs[offset : offset + limit]), total
+
+
+def seed_defaults() -> dict:
+    """Create starter channels, styles, and source configs idempotently for local onboarding."""
+    x_style, _ = StyleProfile.objects.get_or_create(
+        slug="x-sharp-hk",
+        defaults={
+            "name": "X 互动活人感（默认）",
+            "target_platform": "x",
+            "system_prompt": "短句换行、自然口语、带轻度港式幽默与反差观点，禁用 #Hashtag，结尾留低门槛首评提问。",
+            "forbidden_tags": True,
+        },
+    )
+    StyleProfile.objects.get_or_create(
+        slug="x-rational",
+        defaults={
+            "name": "X 理性拆解",
+            "target_platform": "x",
+            "system_prompt": "面向严肃或深度议题，用事实反差和结构化拆解推进，不煽情，结尾抛出开放式讨论问题。",
+            "forbidden_tags": True,
+        },
+    )
+    x_channel, _ = ChannelAccount.objects.get_or_create(
+        platform="x",
+        handle="@your_x_handle",
+        defaults={
+            "name": "X 主账号",
+            "run_mode": "approve",
+            "daily_quota": 4,
+            "active_window_start": "09:30",
+            "active_window_end": "23:30",
+            "min_interval_minutes": 90,
+            "jitter_minutes": 25,
+        },
+    )
+    SourceConfig.objects.get_or_create(
+        platform="telegram",
+        identifier="@example_trending_channel",
+        defaults={
+            "name": "Telegram 热点频道示例",
+            "source_type": "channel",
+            "enabled": False,
+        },
+    )
+    return {"style": x_style.slug, "channel": x_channel.handle}
