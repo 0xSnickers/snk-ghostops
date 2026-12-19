@@ -15,9 +15,9 @@ export function MainLayout() {
   return (
     <div className="ghostops-backdrop min-h-screen px-4 py-6 md:px-12 md:py-10 flex items-center justify-center">
       <RouteTracker />
-      <div className="w-full max-w-[1160px] min-h-[680px] rounded-[28px] bg-white shadow-[0_32px_80px_-24px_rgba(13,71,241,0.18)] flex flex-col md:flex-row overflow-hidden">
+      <div className="w-full max-w-[1160px] min-h-[680px] rounded-[28px] bg-white shadow-[0_32px_80px_-24px_rgba(13,71,241,0.18)] flex flex-col lg:flex-row overflow-hidden">
         {/* Left Electric Royal-Blue Brand Sidebar */}
-        <aside className="w-full md:w-[220px] shrink-0 bg-[#0D47F1] text-white flex flex-col justify-between pt-9 pb-7 pl-6">
+        <aside className="w-full lg:w-[220px] shrink-0 bg-[#0D47F1] text-white flex flex-col justify-between p-6 lg:pt-9 lg:pb-7 lg:pl-6 lg:pr-0">
           <div>
             <Link
               to="/"
@@ -27,7 +27,7 @@ export function MainLayout() {
             </Link>
             <p className="mt-1.5 pr-6 text-xs text-white/65">{t('common.appName')}</p>
 
-            <nav className="mt-10 space-y-2">
+            <nav className="mt-6 lg:mt-10 flex flex-wrap gap-2 lg:block lg:space-y-2">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -36,7 +36,7 @@ export function MainLayout() {
                     to={item.to}
                     end
                     className={({ isActive }) =>
-                      `w-full flex items-center gap-3.5 px-5 py-3.5 text-[14px] transition-colors ${
+                      `flex items-center gap-3 px-4 py-2.5 lg:w-full lg:px-5 lg:py-3.5 text-[14px] transition-colors ${
                         isActive
                           ? 'ghostops-nav-active font-semibold'
                           : 'text-white/75 hover:text-white font-normal'

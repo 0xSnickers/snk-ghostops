@@ -45,7 +45,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
-      { path: '*', Component: NotFoundPage },
     ],
   },
+  { path: '*', Component: NotFoundPage },
 ]);

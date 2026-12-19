@@ -4,39 +4,45 @@
 
 /* 项目级全局样式写在这里；颜色、圆角等设计 Token 在 src/core/styles/tokens.css 中统一维护。 */
 
-/* GhostOps 左侧皇家蓝导航栏：激活项右侧上下外凹圆角（参考图无缝融入白底效果） */
+/* GhostOps 左侧皇家蓝导航栏：激活项右侧上下外凹圆角（仅在桌面端左右分栏时生效） */
 .ghostops-nav-active {
   position: relative;
+  z-index: 10;
   background-color: #ffffff;
   color: #0d47f1;
-  border-top-left-radius: 9999px;
-  border-bottom-left-radius: 9999px;
+  border-radius: 9999px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
+  .ghostops-nav-active {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
   .ghostops-nav-active::before,
   .ghostops-nav-active::after {
     content: '';
     position: absolute;
     right: 0;
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     pointer-events: none;
   }
 
   .ghostops-nav-active::before {
-    top: -24px;
-    background: radial-gradient(circle at 0 0, transparent 24px, #ffffff 24.5px);
+    top: -22px;
+    background: radial-gradient(circle at 0 0, transparent 22px, #ffffff 22.5px);
   }
 
   .ghostops-nav-active::after {
-    bottom: -24px;
-    background: radial-gradient(circle at 0 24px, transparent 24px, #ffffff 24.5px);
+    bottom: -22px;
+    background: radial-gradient(circle at 0 22px, transparent 22px, #ffffff 22.5px);
   }
 }
 
-/* GhostOps 柔和浅蓝背景画布 */
+/* GhostOps 柔和浅蓝背景画布（防横向溢出） */
 .ghostops-backdrop {
+  overflow-x: hidden;
   background:
     radial-gradient(circle at 88% 82%, rgba(199, 212, 238, 0.55) 0%, transparent 45%),
     radial-gradient(circle at 12% 18%, rgba(214, 226, 248, 0.55) 0%, transparent 42%),

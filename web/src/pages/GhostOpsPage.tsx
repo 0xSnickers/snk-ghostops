@@ -165,7 +165,7 @@ export function GhostOpsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [ov, chs, srcs, mats, drs, lgs] = await Promise.all([
+      const [ovRes, chsRes, srcsRes, matsRes, drsRes, lgsRes] = await Promise.allSettled([
         getGhostOpsOverview(),
         listChannels(),
         listSources(),
@@ -173,21 +173,46 @@ export function GhostOpsPage() {
         listDrafts(dPage, PAGE_LIMIT),
         listLogs(1, 30),
       ]);
-      setOverview(ov);
-      setChannels(chs);
-      setSources(srcs);
-      setMaterials(mats.items);
-      setMaterialsTotal(mats.pagination.total);
-      setMaterialsTotalPages(Math.max(1, mats.pagination.totalPages));
-      setDrafts(drs.items);
-      setDraftsTotal(drs.pagination.total);
-      setDraftsTotalPages(Math.max(1, drs.pagination.totalPages));
-      setLogs(lgs.items);
-      if (chs.length > 0) {
-        setSelectedChannelId((prev) => prev || chs[0].id);
+
+      const failures: string[] = [];
+      if (ovRes.status === 'fulfilled' && ovRes.value && typeof ovRes.value === 'object') {
+        setOverview(ovRes.value);
+      } else if (ovRes.status === 'rejected') {
+        failures.push(ovRes.reason instanceof Error ? ovRes.reason.message : 'overview');
       }
-      if (drs.items.length > 0) {
-        setSelectedId((prev) => prev ?? drs.items[0].id);
+
+      if (chsRes.status === 'fulfilled' && Array.isArray(chsRes.value)) {
+        setChannels(chsRes.value);
+        if (chsRes.value.length > 0) {
+          setSelectedChannelId((prev) => prev || chsRes.value[0].id);
+        }
+      }
+
+      if (srcsRes.status === 'fulfilled' && Array.isArray(srcsRes.value)) {
+        setSources(srcsRes.value);
+      }
+
+      if (matsRes.status === 'fulfilled' && matsRes.value && Array.isArray(matsRes.value.items)) {
+        setMaterials(matsRes.value.items);
+        setMaterialsTotal(matsRes.value.pagination?.total ?? matsRes.value.items.length);
+        setMaterialsTotalPages(Math.max(1, matsRes.value.pagination?.totalPages ?? 1));
+      }
+
+      if (drsRes.status === 'fulfilled' && drsRes.value && Array.isArray(drsRes.value.items)) {
+        setDrafts(drsRes.value.items);
+        setDraftsTotal(drsRes.value.pagination?.total ?? drsRes.value.items.length);
+        setDraftsTotalPages(Math.max(1, drsRes.value.pagination?.totalPages ?? 1));
+        if (drsRes.value.items.length > 0) {
+          setSelectedId((prev) => prev ?? drsRes.value.items[0].id);
+        }
+      }
+
+      if (lgsRes.status === 'fulfilled' && lgsRes.value && Array.isArray(lgsRes.value.items)) {
+        setLogs(lgsRes.value.items);
+      }
+
+      if (failures.length > 0) {
+        setError(`后端接口暂不可达（${failures[0]}），请确认已启动 server (:9000) 并完成迁移。`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载 GhostOps 数据失败');
@@ -413,17 +438,17 @@ export function GhostOpsPage() {
   };
 
   return (
-    <div className="ghostops-backdrop min-h-screen px-4 py-6 md:px-12 md:py-10 flex items-center justify-center">
+    <div className="ghostops-backdrop min-h-screen px-3 py-5 sm:px-6 lg:px-14 lg:py-10 flex items-center justify-center">
       {/* Main Floating Window (overflow-visible allows active blue row to protrude cleanly on desktop) */}
-      <div className="relative w-full max-w-[1260px] min-h-[740px] rounded-[28px] bg-white shadow-[0_32px_80px_-24px_rgba(13,71,241,0.18)] flex flex-col md:flex-row overflow-visible">
+      <div className="relative w-full max-w-[1260px] min-h-[740px] rounded-[28px] bg-white shadow-[0_32px_80px_-24px_rgba(13,71,241,0.18)] flex flex-col lg:flex-row overflow-visible">
         {/* Left Electric Royal-Blue Sidebar */}
-        <aside className="w-full md:w-[216px] shrink-0 bg-[#0D47F1] text-white rounded-t-[28px] md:rounded-tr-none md:rounded-l-[28px] flex flex-col justify-between pt-9 pb-7 pl-6">
+        <aside className="w-full lg:w-[212px] shrink-0 bg-[#0D47F1] text-white rounded-t-[28px] lg:rounded-tr-none lg:rounded-l-[28px] flex flex-col justify-between p-5 lg:pt-9 lg:pb-7 lg:pl-6 lg:pr-0">
           <div>
             <div className="pr-6 text-[21px] font-semibold tracking-tight text-white">
               GhostOps
             </div>
 
-            <nav className="mt-12 space-y-2">
+            <nav className="mt-5 lg:mt-12 flex flex-wrap gap-2 lg:block lg:space-y-2">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = activeNav === item.key;
@@ -432,7 +457,7 @@ export function GhostOpsPage() {
                     key={item.key}
                     type="button"
                     onClick={() => setActiveNav(item.key)}
-                    className={`w-full flex items-center gap-3.5 px-5 py-3.5 text-[14px] transition-colors text-left ${
+                    className={`flex items-center gap-3 px-4 py-2.5 lg:w-full lg:px-5 lg:py-3.5 text-[14px] transition-colors text-left ${
                       active
                         ? 'ghostops-nav-active font-semibold'
                         : 'text-white/75 hover:text-white font-normal'
@@ -454,7 +479,7 @@ export function GhostOpsPage() {
         </aside>
 
         {/* Right Pure-White Content Canvas */}
-        <main className="flex-1 bg-white rounded-b-[28px] md:rounded-bl-none md:rounded-r-[28px] px-6 py-8 md:px-11 md:py-9 flex flex-col min-w-0">
+        <main className="flex-1 bg-white rounded-b-[28px] lg:rounded-bl-none lg:rounded-r-[28px] px-5 py-6 sm:px-8 lg:px-10 lg:py-9 flex flex-col min-w-0">
           {/* Top Header */}
           <header className="flex items-start justify-between gap-4">
             <div>
@@ -496,7 +521,7 @@ export function GhostOpsPage() {
                 onClick={() => setShowUserMenu((v) => !v)}
                 className="flex items-center gap-1.5 rounded-full pl-1 pr-1.5 py-0.5 hover:bg-slate-100 transition"
               >
-                <span className="h-9 w-9 rounded-full bg-[#0D47F1]/12 text-[#0D47F1] flex items-center justify-center text-xs font-bold">
+                <span className="h-9 w-9 rounded-full bg-[#EEF2FB] text-[#0D47F1] flex items-center justify-center text-xs font-bold">
                   {(user?.name ?? 'OP').slice(0, 2).toUpperCase()}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
@@ -608,7 +633,7 @@ export function GhostOpsPage() {
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="bg-transparent text-xs font-medium text-[#1C2338] outline-none"
+                    className="w-[110px] bg-transparent text-xs font-medium text-[#1C2338] outline-none"
                   />
                 </label>
                 <span className="font-semibold text-[#1C2338]">To</span>
@@ -618,7 +643,7 @@ export function GhostOpsPage() {
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
-                    className="bg-transparent text-xs font-medium text-[#1C2338] outline-none"
+                    className="w-[110px] bg-transparent text-xs font-medium text-[#1C2338] outline-none"
                   />
                 </label>
               </div>
@@ -767,7 +792,7 @@ export function GhostOpsPage() {
             {activeNav === 'drafts' ? (
               <div>
                 {/* Table Header Row matching reference image */}
-                <div className="hidden md:grid grid-cols-[76px_150px_1fr_118px_72px_102px_88px] gap-4 px-5 pb-3 text-[12px] font-semibold text-[#2E3548]">
+                <div className="hidden lg:grid grid-cols-[68px_136px_minmax(140px,1fr)_102px_60px_92px_76px] gap-3 px-5 pb-3 text-[12px] font-semibold text-[#2E3548]">
                   <span>Id ▾</span>
                   <span>Channel</span>
                   <span>Content</span>
@@ -787,16 +812,16 @@ export function GhostOpsPage() {
                       const isSelected = selectedId === draft.id;
                       const isExpanded = expandedId === draft.id;
                       const isEditing = editingDraftId === draft.id;
-                      const status = STATUS_META[draft.status];
+                      const status = STATUS_META[draft.status] ?? STATUS_META.draft;
 
                       return (
                         <div key={draft.id} className="space-y-2">
                           {/* Row Card — active row protrudes outside right edge like reference image */}
                           <div
                             onClick={() => setSelectedId(draft.id)}
-                            className={`cursor-pointer rounded-xl px-5 py-3.5 grid grid-cols-1 md:grid-cols-[76px_150px_1fr_118px_72px_102px_88px] gap-3 md:gap-4 items-center transition-all duration-200 ${
+                            className={`cursor-pointer rounded-xl px-5 py-3.5 grid grid-cols-1 lg:grid-cols-[68px_136px_minmax(140px,1fr)_102px_60px_92px_76px] gap-2.5 lg:gap-3 items-center min-w-0 transition-all duration-200 ${
                               isSelected
-                                ? 'relative z-20 bg-[#0D47F1] text-white shadow-[0_20px_38px_-10px_rgba(13,71,241,0.58)] md:-mr-14 md:pr-9'
+                                ? 'relative z-20 bg-[#0D47F1] text-white shadow-[0_20px_38px_-10px_rgba(13,71,241,0.58)] lg:-mr-7 lg:pr-8'
                                 : 'bg-white text-[#4A5368] border border-[#F2F4F9] hover:border-[#DCE4F5] shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)]'
                             }`}
                           >
@@ -848,7 +873,7 @@ export function GhostOpsPage() {
                                 isSelected ? 'text-white' : 'text-[#2E3548]'
                               }`}
                             >
-                              {RISK_LABEL[draft.riskLevel]}
+                              {RISK_LABEL[draft.riskLevel] ?? draft.riskLevel}
                             </span>
 
                             <span
