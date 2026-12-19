@@ -146,18 +146,18 @@ export function GhostOpsPage() {
       setMaterials(mats.items);
       setDrafts(drs.items);
       setLogs(lgs.items);
-      if (chs.length > 0 && !selectedChannelId) {
-        setSelectedChannelId(chs[0].id);
+      if (chs.length > 0) {
+        setSelectedChannelId((prev) => prev || chs[0].id);
       }
-      if (!selectedId && drs.items.length > 0) {
-        setSelectedId(drs.items[0].id);
+      if (drs.items.length > 0) {
+        setSelectedId((prev) => prev ?? drs.items[0].id);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '加载 GhostOps 数据失败');
     } finally {
       setLoading(false);
     }
-  }, [selectedChannelId, selectedId]);
+  }, []);
 
   useEffect(() => {
     void loadAll();

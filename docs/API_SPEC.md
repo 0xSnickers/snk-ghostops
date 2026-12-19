@@ -55,3 +55,4 @@
 | 409 | `DUPLICATE_MATERIAL` | 该素材已存在 | Duplicate material already ingested |
 | 400 | `INVALID_STATE_TRANSITION` | 当前状态不允许此操作 | Operation not allowed in current status |
 | 502 | `AI_CLI_FAILED` | AI CLI 执行失败 | AI CLI execution failed |
+| 502 | `COLLECTOR_FAILED` | 热点采集器执行失败 | Collector execution failed |

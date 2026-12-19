@@ -1,5 +1,6 @@
 """Minimal Telegram Bot approval card helper using stdlib HTTP (zero extra deps)."""
 
+import html
 import json
 import os
 import urllib.request
@@ -20,13 +21,17 @@ def build_approval_card_payload(
     risk_level: str = "low",
 ) -> dict:
     """Build a Telegram sendMessage payload with approve/reject inline buttons."""
+    safe_platform = html.escape(platform)
+    safe_handle = html.escape(handle)
+    safe_risk = html.escape(risk_level)
+    safe_main = html.escape(main_text.strip())
     lines = [
-        f"<b>[GhostOps 待审核]</b> {platform} · {handle} · 风险: <b>{risk_level}</b>",
+        f"<b>[GhostOps 待审核]</b> {safe_platform} · {safe_handle} · 风险: <b>{safe_risk}</b>",
         "",
-        main_text.strip(),
+        safe_main,
     ]
     if first_comment_cta.strip():
-        lines.extend(["", f"<i>首评 CTA: {first_comment_cta.strip()}</i>"])
+        lines.extend(["", f"<i>首评 CTA: {html.escape(first_comment_cta.strip())}</i>"])
     return {
         "chat_id": chat_id,
         "text": "\n".join(lines)[:4000],

@@ -47,6 +47,7 @@ def publish_draft(
     media_paths: list[str] | None = None,
     mode: str = "dry_run",
     cta_delay_range: tuple[int, int] = (20, 90),
+    wait_for_cta: bool = True,
 ) -> PublishResult:
     """Publish a draft via the selected mode. Defaults to dry_run to protect real accounts."""
     if mode == "dry_run":
@@ -69,11 +70,14 @@ def publish_draft(
         tweet_id = _post_x_v2_tweet(main_text, user_token)
         detail = f"[live] Published tweet {tweet_id} to {handle}"
         if first_comment_cta.strip():
-            lo, hi = cta_delay_range
-            if hi > 0:
-                time.sleep(random.randint(max(0, lo), max(lo, hi)))
-            reply_id = _post_x_v2_tweet(first_comment_cta.strip(), user_token, reply_to_id=tweet_id)
-            detail += f", first_comment_id={reply_id}"
+            if wait_for_cta:
+                lo, hi = cta_delay_range
+                if hi > 0:
+                    time.sleep(random.randint(max(0, lo), max(lo, hi)))
+                reply_id = _post_x_v2_tweet(first_comment_cta.strip(), user_token, reply_to_id=tweet_id)
+                detail += f", first_comment_id={reply_id}"
+            else:
+                detail += ", first_comment_deferred=True"
         return PublishResult(success=True, external_post_id=tweet_id, mode="live", detail=detail)
 
     raise NotImplementedError(

@@ -299,7 +299,7 @@ def reject_draft(draft_id: uuid.UUID) -> PostDraft:
     return draft
 
 
-def publish_single_draft(draft_id: uuid.UUID, mode: str = "dry_run") -> PostDraft:
+def publish_single_draft(draft_id: uuid.UUID, mode: str = "dry_run", wait_for_cta: bool = False) -> PostDraft:
     draft = PostDraft.objects.select_related("channel").filter(id=draft_id).first()
     if draft is None:
         raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Draft not found")
@@ -313,6 +313,7 @@ def publish_single_draft(draft_id: uuid.UUID, mode: str = "dry_run") -> PostDraf
         first_comment_cta=draft.first_comment_cta,
         media_paths=draft.media_paths,
         mode=mode,
+        wait_for_cta=wait_for_cta,
     )
     if result.success:
         draft.status = "published"
@@ -341,7 +342,7 @@ def run_due_scheduled(mode: str = "dry_run") -> list[PostDraft]:
     )
     published: list[PostDraft] = []
     for draft in due:
-        published.append(publish_single_draft(draft.id, mode=mode))
+        published.append(publish_single_draft(draft.id, mode=mode, wait_for_cta=True))
     return published
 
 
@@ -412,7 +413,7 @@ def collect_source_into_pool(source_id: uuid.UUID) -> dict:
             target_id=source.id,
             detail={"platform": source.platform, "error": str(exc)},
         )
-        raise AppError("AI_CLI_FAILED", f"Collector failed: {exc}", status=502) from exc
+        raise AppError("COLLECTOR_FAILED", f"Collector failed: {exc}", status=502) from exc
 
     created = 0
     skipped = 0

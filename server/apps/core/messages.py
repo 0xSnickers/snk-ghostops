@@ -15,6 +15,7 @@ MESSAGES: dict[str, tuple[str, str]] = {
     "DUPLICATE_MATERIAL": ("该素材已存在", "Duplicate material already ingested"),
     "INVALID_STATE_TRANSITION": ("当前状态不允许此操作", "Operation not allowed in current status"),
     "AI_CLI_FAILED": ("AI CLI 执行失败", "AI CLI execution failed"),
+    "COLLECTOR_FAILED": ("热点采集器执行失败", "Collector execution failed"),
     "METHOD_NOT_ALLOWED": ("不支持的请求方法", "Method not allowed"),
     "EMAIL_EXISTS": ("该邮箱已注册", "Email already in use"),
     "NOT_READY": ("服务暂不可用", "Service not ready"),

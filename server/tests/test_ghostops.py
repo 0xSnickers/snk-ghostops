@@ -149,11 +149,12 @@ def test_tg_bot_card_and_callback():
         draft_id="abc-123",
         platform="x",
         handle="@demo",
-        main_text="测试推文正文",
+        main_text="测试推文 <script> & Array<T>",
         first_comment_cta="你怎么看？",
         risk_level="low",
     )
     assert card["chat_id"] == "12345"
+    assert "&lt;script&gt; &amp; Array&lt;T&gt;" in card["text"]
     assert card["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "approve:abc-123"
     assert parse_callback_action("approve:abc-123") == ("approve", "abc-123")
     assert parse_callback_action("reject:xyz-789") == ("reject", "xyz-789")
