@@ -118,3 +118,24 @@ def test_ghostops_full_api_lifecycle(client, member_token):
     assert pub_res.status_code == 200
     assert pub_res.json()["data"]["status"] == "published"
     assert pub_res.json()["data"]["externalPostId"].startswith("dry-x-")
+
+
+def test_parse_rss_xml_and_media_cmd():
+    from apps.ghostops.collectors import parse_rss_xml
+    from apps.ghostops.media import build_video_transcode_cmd
+
+    rss_sample = """<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel><item>
+      <title>AI CLI Release</title>
+      <link>https://example.com/post/1</link>
+      <description>&lt;p&gt;New workflow&lt;/p&gt;</description>
+    </item></channel></rss>"""
+    items = parse_rss_xml(rss_sample, limit=5)
+    assert len(items) == 1
+    assert items[0].source_url == "https://example.com/post/1"
+    assert "New workflow" in items[0].raw_text
+
+    cmd = build_video_transcode_cmd("in.mp4", "out.mp4", trim_start_sec=1.5, max_duration_sec=30)
+    assert cmd[0] == "ffmpeg"
+    assert "-map_metadata" in cmd
+    assert "-1" in cmd

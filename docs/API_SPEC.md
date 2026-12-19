@@ -20,6 +20,7 @@
 | --- | --- | --- | --- |
 | GET | `/api/v1/ghostops/sources` | 无 | 获取采集源列表 |
 | POST | `/api/v1/ghostops/sources` | `{ name, platform, sourceType, identifier, enabled?, configJson? }` | 新增采集源 |
+| POST | `/api/v1/ghostops/sources/:id/collect` | 无 | 触发指定采集源拉取并自动指纹去重入池 |
 | GET | `/api/v1/ghostops/materials` | `?status=&platform=&page=1&limit=20` | 分页获取素材池 |
 | POST | `/api/v1/ghostops/materials` | `{ sourcePlatform, sourceUrl?, rawText, mediaUrls?, heatScore? }` | 手动投喂素材（自动指纹去重） |
 | POST | `/api/v1/ghostops/materials/:id/remix` | `{ channelId, styleId?, cliProvider? }` | 调用 AI CLI 将素材重组为草稿 |

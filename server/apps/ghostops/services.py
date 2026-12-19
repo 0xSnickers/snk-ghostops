@@ -15,6 +15,7 @@ from .models import (
     StyleProfile,
     compute_material_fingerprint,
 )
+from .collectors import collect_from_source
 from .publishers import publish_draft as run_publisher
 from .remix import remix_material as run_remix
 from .scheduler import compute_next_slot
@@ -393,3 +394,55 @@ def seed_defaults() -> dict:
         },
     )
     return {"style": x_style.slug, "channel": x_channel.handle}
+
+
+def collect_source_into_pool(source_id: uuid.UUID) -> dict:
+    """Run collector for one SourceConfig and insert non-duplicate materials."""
+    source = SourceConfig.objects.filter(id=source_id).first()
+    if source is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Source config not found")
+    try:
+        items = collect_from_source(source.platform, source.identifier, source.config_json)
+    except Exception as exc:
+        _log(
+            "source.collect",
+            status="error",
+            target_type="source",
+            target_id=source.id,
+            detail={"platform": source.platform, "error": str(exc)},
+        )
+        raise AppError("AI_CLI_FAILED", f"Collector failed: {exc}", status=502) from exc
+
+    created = 0
+    skipped = 0
+    for item in items:
+        fingerprint = compute_material_fingerprint(
+            item.source_platform, item.source_url, item.raw_text
+        )
+        if Material.objects.filter(fingerprint=fingerprint).exists():
+            skipped += 1
+            continue
+        Material.objects.create(
+            source_platform=item.source_platform,
+            source_url=item.source_url,
+            fingerprint=fingerprint,
+            raw_text=item.raw_text,
+            media_urls=item.media_urls,
+            heat_score=item.heat_score,
+        )
+        created += 1
+
+    _log(
+        "source.collect",
+        target_type="source",
+        target_id=source.id,
+        detail={"platform": source.platform, "fetched": len(items), "created": created, "skipped": skipped},
+    )
+    return {"sourceId": str(source.id), "fetched": len(items), "created": created, "skipped": skipped}
+
+
+def collect_all_enabled_sources() -> list[dict]:
+    results = []
+    for source in SourceConfig.objects.filter(enabled=True):
+        results.append(collect_source_into_pool(source.id))
+    return results

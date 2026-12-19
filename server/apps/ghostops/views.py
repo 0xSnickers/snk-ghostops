@@ -179,3 +179,10 @@ class RunLogListView(APIView):
         query = _validated(PageQuerySerializer, request.query_params)
         items, total = services.list_logs(query["page"], query["limit"])
         return ok(page_result(RunLogSerializer(items, many=True).data, total, query["page"], query["limit"]))
+
+
+class SourceCollectView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, source_id: str):
+        return ok(services.collect_source_into_pool(_parse_id(source_id)))

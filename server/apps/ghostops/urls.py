@@ -13,6 +13,7 @@ from .views import (
     OverviewView,
     RunDueSchedulerView,
     RunLogListView,
+    SourceCollectView,
     SourceListView,
     StyleListView,
 )
@@ -20,6 +21,7 @@ from .views import (
 urlpatterns = [
     path("/overview", OverviewView.as_view()),
     path("/sources", SourceListView.as_view()),
+    path("/sources/<str:source_id>/collect", SourceCollectView.as_view()),
     path("/materials", MaterialListView.as_view()),
     path("/materials/<str:material_id>/remix", MaterialRemixView.as_view()),
     path("/styles", StyleListView.as_view()),

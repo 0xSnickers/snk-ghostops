@@ -37,6 +37,9 @@ class Command(BaseCommand):
         remix_p.add_argument("--style", default=None)
         remix_p.add_argument("--cli", choices=["mock", "claude", "codex", "gemini"], default="mock")
 
+        collect_p = subparsers.add_parser("collect", help="Collect items from configured sources.")
+        collect_p.add_argument("--source", default=None, help="SourceConfig UUID")
+        collect_p.add_argument("--all", action="store_true", help="Collect all enabled sources")
         subparsers.add_parser("run-due", help="Execute due scheduled drafts in dry_run mode.")
 
     def handle(self, *args, **options):
@@ -77,6 +80,14 @@ class Command(BaseCommand):
                     indent=2,
                 )
             )
+        elif cmd == "collect":
+            if options["all"]:
+                results = services.collect_all_enabled_sources()
+            elif options["source"]:
+                results = [services.collect_source_into_pool(uuid.UUID(options["source"]))]
+            else:
+                raise ValueError("Specify --source <uuid> or --all")
+            self.stdout.write(json.dumps(results, ensure_ascii=False, indent=2))
         elif cmd == "run-due":
             published = services.run_due_scheduled(mode="dry_run")
             self.stdout.write(json.dumps({"publishedCount": len(published)}, ensure_ascii=False))

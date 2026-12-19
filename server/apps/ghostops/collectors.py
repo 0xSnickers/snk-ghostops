@@ -1,6 +1,15 @@
-"""Pluggable collector adapters for Telegram, Xiaohongshu, and RSS sources."""
+"""Pluggable collector adapters for Telegram, RSS/Atom, and Xiaohongshu sources."""
 
+import asyncio
 from dataclasses import dataclass, field
+import html
+import os
+import re
+import urllib.request
+import xml.etree.ElementTree as ET
+
+
+DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; snk-ghostops/0.1)"
 
 
 @dataclass
@@ -17,16 +26,168 @@ def compute_telegram_heat_score(views: int, forwards: int, reactions: int) -> fl
     return round(views * 0.05 + forwards * 2.0 + reactions * 1.2, 2)
 
 
-def collect_from_source(source_platform: str, identifier: str, config: dict | None = None) -> list[NormalizedMaterial]:
-    """Dispatch collection to the appropriate platform adapter.
+def _strip_html(raw: str) -> str:
+    cleaned = re.sub(r"<[^>]+>", " ", raw or "")
+    cleaned = html.unescape(cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
 
-    Phase 1 exposes adapter interfaces and manual ingestion; Phase 2 plugs in
-    Telethon (MTProto) and low-frequency Xiaohongshu Playwright / RSSHub adapters.
-    """
+
+def parse_rss_xml(xml_text: str, *, limit: int = 20, source_platform: str = "rss") -> list[NormalizedMaterial]:
+    """Parse standard RSS 2.0 or Atom XML feeds into NormalizedMaterial items."""
+    root = ET.fromstring(xml_text)
+    items: list[NormalizedMaterial] = []
+
+    # RSS 2.0 <item>
+    rss_items = root.findall(".//item")
+    if rss_items:
+        for node in rss_items[: max(1, limit)]:
+            title = _strip_html(node.findtext("title") or "")
+            link = (node.findtext("link") or "").strip()
+            desc = _strip_html(node.findtext("description") or "")
+            combined = f"{title}\n\n{desc}".strip() if desc and desc != title else title
+            if not combined:
+                continue
+            media_urls: list[str] = []
+            enclosure = node.find("enclosure")
+            if enclosure is not None and enclosure.attrib.get("url"):
+                media_urls.append(enclosure.attrib["url"].strip())
+            items.append(
+                NormalizedMaterial(
+                    source_platform=source_platform,
+                    source_url=link,
+                    raw_text=combined[:2000],
+                    media_urls=media_urls,
+                    heat_score=50.0,
+                )
+            )
+        return items
+
+    # Atom <entry>
+    ns = {"atom": "http://www.w3.org/2005/Atom"}
+    atom_entries = root.findall("atom:entry", ns) or root.findall("entry")
+    for node in atom_entries[: max(1, limit)]:
+        title = _strip_html(node.findtext("atom:title", default="", namespaces=ns) or node.findtext("title") or "")
+        summary = _strip_html(
+            node.findtext("atom:summary", default="", namespaces=ns)
+            or node.findtext("atom:content", default="", namespaces=ns)
+            or node.findtext("summary")
+            or node.findtext("content")
+            or ""
+        )
+        link = ""
+        link_node = node.find("atom:link", ns)
+        if link_node is None:
+            link_node = node.find("link")
+        if link_node is not None:
+            link = (link_node.attrib.get("href") or link_node.text or "").strip()
+        combined = f"{title}\n\n{summary}".strip() if summary and summary != title else title
+        if not combined:
+            continue
+        items.append(
+            NormalizedMaterial(
+                source_platform=source_platform,
+                source_url=link,
+                raw_text=combined[:2000],
+                heat_score=50.0,
+            )
+        )
+    return items
+
+
+def collect_rss_feed(feed_url: str, *, limit: int = 20, timeout: int = 15) -> list[NormalizedMaterial]:
+    """Fetch and parse an RSS/Atom feed (including RSSHub URLs)."""
+    req = urllib.request.Request(feed_url, headers={"User-Agent": DEFAULT_USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        xml_bytes = resp.read()
+    return parse_rss_xml(xml_bytes.decode("utf-8", errors="replace"), limit=limit, source_platform="rss")
+
+
+def _count_reactions(message) -> int:
+    reactions = getattr(message, "reactions", None)
+    results = getattr(reactions, "results", None) if reactions else None
+    if not results:
+        return 0
+    return sum(int(getattr(r, "count", 0) or 0) for r in results)
+
+
+async def _fetch_telegram_messages(
+    identifier: str, *, limit: int = 20, min_heat_score: float = 0.0
+) -> list[NormalizedMaterial]:
+    try:
+        from telethon import TelegramClient  # type: ignore
+    except ImportError as exc:
+        raise RuntimeError(
+            "Telethon is not installed. Run `uv add telethon` (or `pip install telethon`) to enable Telegram collection."
+        ) from exc
+
+    api_id_raw = os.getenv("TELEGRAM_API_ID", "").strip()
+    api_hash = os.getenv("TELEGRAM_API_HASH", "").strip()
+    session_path = os.getenv("TELEGRAM_SESSION_PATH", "ghostops_telegram").strip()
+    if not api_id_raw or not api_hash:
+        raise RuntimeError(
+            "TELEGRAM_API_ID and TELEGRAM_API_HASH are required in .env for Telegram collection."
+        )
+
+    collected: list[NormalizedMaterial] = []
+    clean_id = identifier.strip()
+    channel_slug = clean_id.lstrip("@")
+    async with TelegramClient(session_path, int(api_id_raw), api_hash) as client:
+        async for message in client.iter_messages(clean_id, limit=max(1, limit)):
+            text = (getattr(message, "message", None) or "").strip()
+            if not text:
+                continue
+            views = int(getattr(message, "views", 0) or 0)
+            forwards = int(getattr(message, "forwards", 0) or 0)
+            reactions = _count_reactions(message)
+            heat = compute_telegram_heat_score(views, forwards, reactions)
+            if heat < min_heat_score:
+                continue
+            msg_id = getattr(message, "id", "")
+            url = f"https://t.me/{channel_slug}/{msg_id}" if channel_slug and msg_id else ""
+            collected.append(
+                NormalizedMaterial(
+                    source_platform="telegram",
+                    source_url=url,
+                    raw_text=text[:2000],
+                    heat_score=heat,
+                )
+            )
+    return collected
+
+
+def collect_telegram_channel(
+    identifier: str, *, limit: int = 20, min_heat_score: float = 0.0
+) -> list[NormalizedMaterial]:
+    """Collect trending posts from a Telegram channel via Telethon MTProto."""
+    return asyncio.run(
+        _fetch_telegram_messages(identifier, limit=limit, min_heat_score=min_heat_score)
+    )
+
+
+def collect_from_source(
+    source_platform: str, identifier: str, config: dict | None = None
+) -> list[NormalizedMaterial]:
+    """Dispatch collection to the appropriate platform adapter."""
+    cfg = config or {}
+    limit = int(cfg.get("limit", 20))
     platform = (source_platform or "").strip().lower()
+
     if platform == "manual":
         return []
-    raise NotImplementedError(
-        f"Automated collector for '{platform}' ({identifier}) is scheduled for Phase 2. "
-        "Use POST /api/v1/ghostops/materials or CLI `ghostops add` to ingest items now."
-    )
+    if platform == "rss":
+        return collect_rss_feed(identifier, limit=limit)
+    if platform == "telegram":
+        min_heat = float(cfg.get("minHeatScore", 0.0))
+        return collect_telegram_channel(identifier, limit=limit, min_heat_score=min_heat)
+    if platform == "xiaohongshu":
+        rss_url = str(cfg.get("rssUrl", "")).strip()
+        if rss_url:
+            items = collect_rss_feed(rss_url, limit=limit)
+            for item in items:
+                item.source_platform = "xiaohongshu"
+            return items
+        raise NotImplementedError(
+            f"Xiaohongshu direct scraping for '{identifier}' is disabled by default to avoid account bans. "
+            "Configure `configJson.rssUrl` (RSSHub) or ingest links via `ghostops add`."
+        )
+    raise NotImplementedError(f"Unsupported collector platform: '{platform}'")
