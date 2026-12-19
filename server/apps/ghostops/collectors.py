@@ -185,11 +185,12 @@ async def _fetch_telegram_messages(
     clean_id = re.sub(r"^https?://t\.me/", "", identifier.strip()).strip("/")
     channel_slug = clean_id.lstrip("@")
     search_terms = keywords if keywords else [None]
-    per_term_limit = max(1, limit)
-
+    max_total = max(1, limit)
+    per_term_quota = max(1, (max_total + len(search_terms) - 1) // len(search_terms))
     async with TelegramClient(session_path, int(api_id_raw), api_hash) as client:
         for term in search_terms:
-            iter_kwargs: dict = {"limit": per_term_limit}
+            term_hits = 0
+            iter_kwargs: dict = {"limit": max_total}
             if term:
                 iter_kwargs["search"] = term
             async for message in client.iter_messages(clean_id, **iter_kwargs):
@@ -216,9 +217,10 @@ async def _fetch_telegram_messages(
                         heat_score=heat,
                     )
                 )
-                if len(collected) >= per_term_limit:
+                term_hits += 1
+                if term_hits >= per_term_quota or len(collected) >= max_total:
                     break
-            if len(collected) >= per_term_limit:
+            if len(collected) >= max_total:
                 break
 
     return filter_materials_by_keywords(

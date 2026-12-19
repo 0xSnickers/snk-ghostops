@@ -39,6 +39,8 @@ import {
   reremixDraft,
   updateChannel,
   updateDraft,
+  updateMaterial,
+  updateSource,
 } from '@/features/ghostops/api/ghostopsApi';
 import type {
   ChannelAccount,
@@ -88,6 +90,81 @@ const RISK_LABEL: Record<PostDraft['riskLevel'], string> = {
   low: '低',
   medium: '中',
   high: '高',
+};
+
+const SOURCE_FORM_META: Record<
+  'telegram' | 'rss' | 'xiaohongshu',
+  {
+    nameLabel: string;
+    namePlaceholder: string;
+    idLabel: string;
+    idPlaceholder: string;
+    kwLabel: string;
+    kwPlaceholder: string;
+    excludePlaceholder: string;
+    hint: string;
+  }
+> = {
+  telegram: {
+    nameLabel: '频道名称',
+    namePlaceholder: '例如：AI 科技快讯频道',
+    idLabel: 'Telegram 频道标识',
+    idPlaceholder: '填写 @username 或 https://t.me/channel',
+    kwLabel: '搜索关键词（频道内按词检索）',
+    kwPlaceholder: '逗号分隔，如：AI, Agent, 开源（留空则拉最新消息）',
+    excludePlaceholder: '例如：广告, 抽奖, 返佣',
+    hint: '将通过 Telethon 在该频道内按关键词定向搜索消息，并结合排除词与最低热度去重入池。',
+  },
+  rss: {
+    nameLabel: '订阅源名称',
+    namePlaceholder: '例如：Hacker News / 少数派',
+    idLabel: 'RSS / Atom 订阅地址',
+    idPlaceholder: '填写完整 URL，如：https://hnrss.org/frontpage',
+    kwLabel: '筛选关键词（可选）',
+    kwPlaceholder: '只保留命中任意关键词的文章，如：LLM, Python, CLI',
+    excludePlaceholder: '例如：招聘, 广告',
+    hint: '直接拉取标准 RSS 2.0 / Atom XML 订阅，支持按关键词和排除词过滤后入池。',
+  },
+  xiaohongshu: {
+    nameLabel: '小红书来源名称',
+    namePlaceholder: '例如：效率工具博主订阅',
+    idLabel: 'RSSHub 订阅地址',
+    idPlaceholder: '填写 RSSHub URL，如：https://rsshub.app/xiaohongshu/user/xxx',
+    kwLabel: '筛选关键词（可选）',
+    kwPlaceholder: '按关键词过滤笔记，如：AI工具, 工作流, 干货',
+    excludePlaceholder: '例如：团购, 广告, 抽奖',
+    hint: '为避免直接抓取触发风控，小红书采集通过 RSSHub 订阅地址拉取，也可直接手动投喂笔记。',
+  },
+};
+
+const INGEST_FORM_META: Record<
+  string,
+  { urlLabel: string; urlPlaceholder: string; textLabel: string; textPlaceholder: string }
+> = {
+  xiaohongshu: {
+    urlLabel: '小红书笔记链接（可选）',
+    urlPlaceholder: 'https://www.xiaohongshu.com/explore/...',
+    textLabel: '笔记正文或观点摘要',
+    textPlaceholder: '粘贴小红书爆款笔记文案、核心观点或评论区高频痛点...',
+  },
+  telegram: {
+    urlLabel: 'Telegram 消息链接（可选）',
+    urlPlaceholder: 'https://t.me/channel_name/1234',
+    textLabel: '频道消息内容',
+    textPlaceholder: '粘贴 Telegram 频道里的热点快讯、长文摘要或讨论内容...',
+  },
+  rss: {
+    urlLabel: '文章原链接（可选）',
+    urlPlaceholder: 'https://example.com/article/...',
+    textLabel: '文章摘要或核心观点',
+    textPlaceholder: '粘贴文章标题、核心数据或值得二次拆解的观点...',
+  },
+  manual: {
+    urlLabel: '参考链接（可选）',
+    urlPlaceholder: '可留空，或填写任意参考来源 URL',
+    textLabel: '原创灵感 / 随手记录',
+    textPlaceholder: '直接输入你的想法、吐槽、实测经验，后续交给 AI CLI 重组...',
+  },
 };
 
 function shortId(id?: string | null): string {
@@ -147,6 +224,36 @@ export function GhostOpsPage() {
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   const [editMainText, setEditMainText] = useState('');
   const [editCta, setEditCta] = useState('');
+
+  const [editingMaterialId, setEditingMaterialId] = useState<string | null>(null);
+  const [editMatPlatform, setEditMatPlatform] = useState('xiaohongshu');
+  const [editMatUrl, setEditMatUrl] = useState('');
+  const [editMatText, setEditMatText] = useState('');
+  const [editMatHeat, setEditMatHeat] = useState('60');
+  const [editMatStatus, setEditMatStatus] = useState<'pending' | 'remixed' | 'ignored'>('pending');
+
+  const [editingChannelId, setEditingChannelId] = useState<string | null>(null);
+  const [editChName, setEditChName] = useState('');
+  const [editChPlatform, setEditChPlatform] = useState('x');
+  const [editChHandle, setEditChHandle] = useState('');
+  const [editChRunMode, setEditChRunMode] = useState<'draft' | 'approve' | 'auto'>('approve');
+  const [editChDailyQuota, setEditChDailyQuota] = useState('4');
+  const [editChWindowStart, setEditChWindowStart] = useState('09:30');
+  const [editChWindowEnd, setEditChWindowEnd] = useState('23:30');
+  const [editChMinInterval, setEditChMinInterval] = useState('90');
+  const [editChJitter, setEditChJitter] = useState('25');
+  const [editChEnabled, setEditChEnabled] = useState(true);
+
+  const [editingSourceId, setEditingSourceId] = useState<string | null>(null);
+  const [editSrcName, setEditSrcName] = useState('');
+  const [editSrcPlatform, setEditSrcPlatform] = useState<'telegram' | 'xiaohongshu' | 'rss'>(
+    'telegram',
+  );
+  const [editSrcIdentifier, setEditSrcIdentifier] = useState('');
+  const [editSrcKeywords, setEditSrcKeywords] = useState('');
+  const [editSrcExcludeKeywords, setEditSrcExcludeKeywords] = useState('');
+  const [editSrcMinHeat, setEditSrcMinHeat] = useState('');
+  const [editSrcEnabled, setEditSrcEnabled] = useState(true);
 
   const [selectedChannelId, setSelectedChannelId] = useState('');
   const [cliProvider, setCliProvider] = useState<'mock' | 'claude' | 'codex' | 'gemini'>('mock');
@@ -418,13 +525,136 @@ export function GhostOpsPage() {
     }
   };
 
-  const handle驳回 = async (draftId: string) => {
+  const handleReject = async (draftId: string) => {
     setError(null);
     try {
       await rejectDraft(draftId);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '驳回失败');
+    }
+  };
+
+  const handleStartEditMaterial = (item: MaterialItem) => {
+    setEditingMaterialId(item.id);
+    setEditMatPlatform(item.sourcePlatform || 'manual');
+    setEditMatUrl(item.sourceUrl || '');
+    setEditMatText(item.rawText || '');
+    setEditMatHeat(String(item.heatScore ?? 0));
+    setEditMatStatus(item.status ?? 'pending');
+  };
+
+  const handleSaveEditMaterial = async (materialId: string) => {
+    if (!editMatText.trim()) return;
+    setError(null);
+    const parsedHeat = Number(editMatHeat);
+    try {
+      await updateMaterial(materialId, {
+        sourcePlatform: editMatPlatform,
+        sourceUrl: editMatUrl.trim(),
+        rawText: editMatText.trim(),
+        heatScore: Number.isNaN(parsedHeat) ? 0 : Math.max(0, parsedHeat),
+        status: editMatStatus,
+      });
+      setEditingMaterialId(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存素材失败');
+    }
+  };
+
+  const handleStartEditChannel = (ch: ChannelAccount) => {
+    setEditingChannelId(ch.id);
+    setEditChName(ch.name || '');
+    setEditChPlatform(ch.platform || 'x');
+    setEditChHandle(ch.handle || '');
+    setEditChRunMode(ch.runMode ?? 'approve');
+    setEditChDailyQuota(String(ch.dailyQuota ?? 4));
+    setEditChWindowStart(ch.activeWindowStart || '09:30');
+    setEditChWindowEnd(ch.activeWindowEnd || '23:30');
+    setEditChMinInterval(String(ch.minIntervalMinutes ?? 90));
+    setEditChJitter(String(ch.jitterMinutes ?? 25));
+    setEditChEnabled(ch.enabled ?? true);
+  };
+
+  const handleSaveEditChannel = async (channelId: string) => {
+    if (!editChName.trim() || !editChHandle.trim()) return;
+    setError(null);
+    const quota = Math.min(50, Math.max(1, Number(editChDailyQuota) || 4));
+    const minInterval = Math.min(1440, Math.max(5, Number(editChMinInterval) || 90));
+    const jitter = Math.min(180, Math.max(0, Number(editChJitter) || 0));
+    try {
+      await updateChannel(channelId, {
+        name: editChName.trim(),
+        platform: editChPlatform.trim() || 'x',
+        handle: editChHandle.trim(),
+        runMode: editChRunMode,
+        dailyQuota: quota,
+        activeWindowStart: editChWindowStart.trim() || '09:30',
+        activeWindowEnd: editChWindowEnd.trim() || '23:30',
+        minIntervalMinutes: minInterval,
+        jitterMinutes: jitter,
+        enabled: editChEnabled,
+      });
+      setEditingChannelId(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存渠道配置失败');
+    }
+  };
+
+  const handleStartEditSource = (src: SourceConfig) => {
+    const cfg = (src.configJson ?? {}) as Record<string, unknown>;
+    const kws = Array.isArray(cfg.keywords) ? cfg.keywords.map(String).join(', ') : '';
+    const exKws = Array.isArray(cfg.excludeKeywords)
+      ? cfg.excludeKeywords.map(String).join(', ')
+      : '';
+    const minHeat =
+      typeof cfg.minHeatScore === 'number' && cfg.minHeatScore > 0 ? String(cfg.minHeatScore) : '';
+    const plat: 'telegram' | 'xiaohongshu' | 'rss' =
+      src.platform === 'telegram' || src.platform === 'xiaohongshu' || src.platform === 'rss'
+        ? src.platform
+        : 'rss';
+    setEditingSourceId(src.id);
+    setEditSrcName(src.name || '');
+    setEditSrcPlatform(plat);
+    setEditSrcIdentifier(src.identifier || '');
+    setEditSrcKeywords(kws);
+    setEditSrcExcludeKeywords(exKws);
+    setEditSrcMinHeat(minHeat);
+    setEditSrcEnabled(src.enabled ?? true);
+  };
+
+  const handleSaveEditSource = async (sourceId: string) => {
+    if (!editSrcName.trim() || !editSrcIdentifier.trim()) return;
+    setError(null);
+    const keywords = parseKeywordsInput(editSrcKeywords);
+    const excludeKeywords = parseKeywordsInput(editSrcExcludeKeywords);
+    const configJson: Record<string, unknown> = {};
+    if (keywords.length > 0) configJson.keywords = keywords;
+    if (excludeKeywords.length > 0) configJson.excludeKeywords = excludeKeywords;
+    if (editSrcPlatform === 'telegram' && editSrcMinHeat.trim()) {
+      const parsedHeat = Number(editSrcMinHeat);
+      if (!Number.isNaN(parsedHeat) && parsedHeat > 0) {
+        configJson.minHeatScore = parsedHeat;
+      }
+    }
+    if (editSrcPlatform === 'xiaohongshu' && editSrcIdentifier.trim().startsWith('http')) {
+      configJson.rssUrl = editSrcIdentifier.trim();
+    }
+    try {
+      await updateSource(sourceId, {
+        name: editSrcName.trim(),
+        platform: editSrcPlatform,
+        sourceType: editSrcPlatform === 'rss' ? 'feed' : 'channel',
+        identifier: editSrcIdentifier.trim(),
+        enabled: editSrcEnabled,
+        configJson,
+      });
+      setEditingSourceId(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存采集源失败');
     }
   };
 
@@ -714,33 +944,50 @@ export function GhostOpsPage() {
           </div>
 
           {/* Collapsible Ingest Drawer */}
-          {showIngest ? (
+          {showIngest ? (() => {
+            const ingestMeta = INGEST_FORM_META[sourcePlatform] ?? INGEST_FORM_META.manual;
+            return (
             <div className="mt-5 rounded-2xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] p-4 space-y-3">
               <div className="grid gap-3 md:grid-cols-4">
-                <select
-                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                  value={sourcePlatform}
-                  onChange={(e) => setSourcePlatform(e.target.value)}
-                >
-                  <option value="xiaohongshu">小红书</option>
-                  <option value="telegram">Telegram</option>
-                  <option value="rss">RSS</option>
-                  <option value="manual">手动</option>
-                </select>
-                <input
-                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none md:col-span-3"
-                  placeholder="原帖链接（可选，自动参与指纹去重）"
-                  value={sourceUrl}
-                  onChange={(e) => setSourceUrl(e.target.value)}
-                />
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                    素材来源平台
+                  </span>
+                  <select
+                    className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                    value={sourcePlatform}
+                    onChange={(e) => setSourcePlatform(e.target.value)}
+                  >
+                    <option value="xiaohongshu">小红书笔记</option>
+                    <option value="telegram">Telegram 消息</option>
+                    <option value="rss">RSS 文章</option>
+                    <option value="manual">手动灵感</option>
+                  </select>
+                </label>
+                <label className="space-y-1 md:col-span-3">
+                  <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                    {ingestMeta.urlLabel}
+                  </span>
+                  <input
+                    className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                    placeholder={ingestMeta.urlPlaceholder}
+                    value={sourceUrl}
+                    onChange={(e) => setSourceUrl(e.target.value)}
+                  />
+                </label>
               </div>
-              <textarea
-                className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                rows={3}
-                placeholder="粘贴热点文案、观点摘要或笔记内容..."
-                value={rawText}
-                onChange={(e) => setRawText(e.target.value)}
-              />
+              <label className="block space-y-1">
+                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                  {ingestMeta.textLabel}
+                </span>
+                <textarea
+                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                  rows={3}
+                  placeholder={ingestMeta.textPlaceholder}
+                  value={rawText}
+                  onChange={(e) => setRawText(e.target.value)}
+                />
+              </label>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -758,75 +1005,100 @@ export function GhostOpsPage() {
                 </button>
               </div>
             </div>
-          ) : null}
+            );
+          })() : null}
 
-          {showAddSource && activeNav === 'sources' ? (
+          {showAddSource && activeNav === 'sources' ? (() => {
+            const srcMeta = SOURCE_FORM_META[newSourcePlatform];
+            return (
             <div className="mt-5 rounded-2xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] p-4 space-y-3">
               <div className="grid gap-3 md:grid-cols-4">
-                <input
-                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                  placeholder="采集源名称（如：AI 快讯频道）"
-                  value={newSourceName}
-                  onChange={(e) => setNewSourceName(e.target.value)}
-                />
-                <select
-                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                  value={newSourcePlatform}
-                  onChange={(e) =>
-                    setNewSourcePlatform(e.target.value as 'telegram' | 'xiaohongshu' | 'rss')
-                  }
-                >
-                  <option value="telegram">Telegram 频道 + 关键词</option>
-                  <option value="rss">RSS / RSSHub</option>
-                  <option value="xiaohongshu">小红书 (RSSHub URL)</option>
-                </select>
-                <input
-                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none md:col-span-2"
-                  placeholder={
-                    newSourcePlatform === 'telegram'
-                      ? 'Telegram 频道 @username 或 https://t.me/xxx'
-                      : newSourcePlatform === 'xiaohongshu'
-                        ? '小红书 RSSHub 订阅 URL'
-                        : 'RSS / RSSHub Feed URL'
-                  }
-                  value={newSourceIdentifier}
-                  onChange={(e) => setNewSourceIdentifier(e.target.value)}
-                />
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                    采集平台
+                  </span>
+                  <select
+                    className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                    value={newSourcePlatform}
+                    onChange={(e) => {
+                      const next = e.target.value as 'telegram' | 'xiaohongshu' | 'rss';
+                      setNewSourcePlatform(next);
+                      setNewSourceIdentifier('');
+                      if (next !== 'telegram') setNewSourceMinHeat('');
+                    }}
+                  >
+                    <option value="telegram">Telegram 频道 + 关键词</option>
+                    <option value="rss">RSS / Atom 订阅</option>
+                    <option value="xiaohongshu">小红书 (RSSHub)</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                    {srcMeta.nameLabel}
+                  </span>
+                  <input
+                    className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                    placeholder={srcMeta.namePlaceholder}
+                    value={newSourceName}
+                    onChange={(e) => setNewSourceName(e.target.value)}
+                  />
+                </label>
+                <label className="space-y-1 md:col-span-2">
+                  <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                    {srcMeta.idLabel}
+                  </span>
+                  <input
+                    className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                    placeholder={srcMeta.idPlaceholder}
+                    value={newSourceIdentifier}
+                    onChange={(e) => setNewSourceIdentifier(e.target.value)}
+                  />
+                </label>
               </div>
               <div className="grid gap-3 md:grid-cols-4">
-                <input
-                  className={`rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none ${
-                    newSourcePlatform === 'telegram' ? 'md:col-span-2' : 'md:col-span-2'
-                  }`}
-                  placeholder={
-                    newSourcePlatform === 'telegram'
-                      ? '搜索关键词（逗号分隔，如：AI, Agent, 开源；留空则拉最新消息）'
-                      : '筛选关键词（可选，逗号分隔，如：AI, 效率工具）'
-                  }
-                  value={newSourceKeywords}
-                  onChange={(e) => setNewSourceKeywords(e.target.value)}
-                />
-                <input
-                  className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                  placeholder="排除词（可选，如：广告, 抽奖）"
-                  value={newSourceExcludeKeywords}
-                  onChange={(e) => setNewSourceExcludeKeywords(e.target.value)}
-                />
-                {newSourcePlatform === 'telegram' ? (
+                <label className="space-y-1 md:col-span-2">
+                  <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                    {srcMeta.kwLabel}
+                  </span>
                   <input
-                    type="number"
-                    min={0}
-                    className="rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
-                    placeholder="最低热度分（可选，默认 0）"
-                    value={newSourceMinHeat}
-                    onChange={(e) => setNewSourceMinHeat(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                    placeholder={srcMeta.kwPlaceholder}
+                    value={newSourceKeywords}
+                    onChange={(e) => setNewSourceKeywords(e.target.value)}
                   />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                    排除词（可选）
+                  </span>
+                  <input
+                    className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                    placeholder={srcMeta.excludePlaceholder}
+                    value={newSourceExcludeKeywords}
+                    onChange={(e) => setNewSourceExcludeKeywords(e.target.value)}
+                  />
+                </label>
+                {newSourcePlatform === 'telegram' ? (
+                  <label className="space-y-1">
+                    <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                      最低热度分（可选）
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-row)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                      placeholder="默认 0，按浏览/转发计算"
+                      value={newSourceMinHeat}
+                      onChange={(e) => setNewSourceMinHeat(e.target.value)}
+                    />
+                  </label>
                 ) : (
-                  <div className="hidden md:flex items-center text-[11px] text-[var(--ghostops-ink-muted)] px-1">
+                  <div className="flex items-end pb-2 text-[11px] text-[var(--ghostops-ink-muted)]">
                     命中任意关键词即入池
                   </div>
                 )}
               </div>
+              <p className="text-[11px] text-[var(--ghostops-ink-muted)]">{srcMeta.hint}</p>
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -844,7 +1116,8 @@ export function GhostOpsPage() {
                 </button>
               </div>
             </div>
-          ) : null}
+            );
+          })() : null}
 
           {/* Main View Content */}
           <div className="mt-6 flex-1">
@@ -1108,7 +1381,7 @@ export function GhostOpsPage() {
                                           </button>
                                           <button
                                             type="button"
-                                            onClick={() => void handle驳回(draft.id)}
+                                            onClick={() => void handleReject(draft.id)}
                                             className="text-[#F27474] hover:underline"
                                           >
                                             驳回
@@ -1136,31 +1409,143 @@ export function GhostOpsPage() {
                     素材池为空，点击右上角 <strong>投喂素材</strong> 添加第一条热点素材。
                   </div>
                 ) : (
-                  filteredMaterials.map((item) => (
-                    <div
-                      key={item.id}
-                      className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex flex-col md:flex-row md:items-center gap-4"
-                    >
-                      <span className="h-8 w-8 shrink-0 rounded-full bg-[var(--ghostops-pill)] text-primary flex items-center justify-center text-xs font-bold">
-                        {platformInitials(item.sourcePlatform)}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 text-xs text-[var(--ghostops-ink-muted)]">
-                          <span className="font-semibold text-[var(--ghostops-ink)]">{item.sourcePlatform}</span>
-                          <span>· 热度 {item.heatScore}</span>
-                          <span>· {item.status}</span>
-                        </div>
-                        <p className="mt-1 text-xs text-[var(--ghostops-ink-sub)] line-clamp-2">{item.rawText}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleRemix(item.id)}
-                        className="shrink-0 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition"
+                  filteredMaterials.map((item) => {
+                    const isEditing = editingMaterialId === item.id;
+                    const editMeta = INGEST_FORM_META[editMatPlatform] ?? INGEST_FORM_META.manual;
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] space-y-3"
                       >
-                        AI CLI 重组
-                      </button>
-                    </div>
-                  ))
+                        {isEditing ? (
+                          <div className="space-y-3">
+                            <div className="grid gap-3 md:grid-cols-4">
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  素材来源平台
+                                </span>
+                                <select
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  value={editMatPlatform}
+                                  onChange={(e) => setEditMatPlatform(e.target.value)}
+                                >
+                                  <option value="xiaohongshu">小红书笔记</option>
+                                  <option value="telegram">Telegram 消息</option>
+                                  <option value="rss">RSS 文章</option>
+                                  <option value="manual">手动灵感</option>
+                                </select>
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  热度分
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  value={editMatHeat}
+                                  onChange={(e) => setEditMatHeat(e.target.value)}
+                                />
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  素材状态
+                                </span>
+                                <select
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  value={editMatStatus}
+                                  onChange={(e) =>
+                                    setEditMatStatus(
+                                      e.target.value as 'pending' | 'remixed' | 'ignored',
+                                    )
+                                  }
+                                >
+                                  <option value="pending">待处理 (pending)</option>
+                                  <option value="remixed">已重组 (remixed)</option>
+                                  <option value="ignored">已忽略 (ignored)</option>
+                                </select>
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  {editMeta.urlLabel}
+                                </span>
+                                <input
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  placeholder={editMeta.urlPlaceholder}
+                                  value={editMatUrl}
+                                  onChange={(e) => setEditMatUrl(e.target.value)}
+                                />
+                              </label>
+                            </div>
+                            <label className="block space-y-1">
+                              <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                {editMeta.textLabel}
+                              </span>
+                              <textarea
+                                className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                rows={3}
+                                placeholder={editMeta.textPlaceholder}
+                                value={editMatText}
+                                onChange={(e) => setEditMatText(e.target.value)}
+                              />
+                            </label>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingMaterialId(null)}
+                                className="rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-200/60"
+                              >
+                                取消
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleSaveEditMaterial(item.id)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                保存
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col md:flex-row md:items-center gap-4">
+                            <span className="h-8 w-8 shrink-0 rounded-full bg-[var(--ghostops-pill)] text-primary flex items-center justify-center text-xs font-bold">
+                              {platformInitials(item.sourcePlatform)}
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 text-xs text-[var(--ghostops-ink-muted)]">
+                                <span className="font-semibold text-[var(--ghostops-ink)]">
+                                  {item.sourcePlatform}
+                                </span>
+                                <span>· 热度 {item.heatScore}</span>
+                                <span>· {item.status}</span>
+                              </div>
+                              <p className="mt-1 text-xs text-[var(--ghostops-ink-sub)] line-clamp-2">
+                                {item.rawText}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditMaterial(item)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--ghostops-border)] px-3 py-1.5 text-xs font-medium text-[var(--ghostops-ink-sub)] hover:border-primary/40 hover:text-primary transition"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                编辑
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleRemix(item.id)}
+                                className="rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90 transition"
+                              >
+                                AI CLI 重组
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             ) : null}
@@ -1178,68 +1563,232 @@ export function GhostOpsPage() {
                 ) : (
                   channels.map((ch, idx) => {
                     const quota = typeof ch.dailyQuota === 'number' ? ch.dailyQuota : 4;
+                    const isEditing = editingChannelId === ch.id;
                     return (
                       <div
                         key={ch.id ?? idx}
                         className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] p-5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] space-y-3"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
-                              {ch.name || '未命名渠道'}
-                            </p>
-                            <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
-                              {String(ch.platform ?? 'x').toUpperCase()} · {ch.handle || '@channel'}
-                            </p>
+                        {isEditing ? (
+                          <div className="space-y-3">
+                            <div className="grid gap-2.5 sm:grid-cols-2">
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  渠道名称
+                                </span>
+                                <input
+                                  className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
+                                  value={editChName}
+                                  onChange={(e) => setEditChName(e.target.value)}
+                                />
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  账号 Handle
+                                </span>
+                                <input
+                                  className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
+                                  value={editChHandle}
+                                  onChange={(e) => setEditChHandle(e.target.value)}
+                                />
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  发布平台
+                                </span>
+                                <select
+                                  className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
+                                  value={editChPlatform}
+                                  onChange={(e) => setEditChPlatform(e.target.value)}
+                                >
+                                  <option value="x">X (Twitter)</option>
+                                  <option value="xiaohongshu">小红书</option>
+                                  <option value="telegram">Telegram 频道</option>
+                                </select>
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  运行模式
+                                </span>
+                                <select
+                                  className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
+                                  value={editChRunMode}
+                                  onChange={(e) =>
+                                    setEditChRunMode(
+                                      e.target.value as 'draft' | 'approve' | 'auto',
+                                    )
+                                  }
+                                >
+                                  <option value="draft">仅草稿</option>
+                                  <option value="approve">需审批</option>
+                                  <option value="auto">全自动（仅低风险）</option>
+                                </select>
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  活跃开始时间 (HH:MM)
+                                </span>
+                                <input
+                                  className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
+                                  value={editChWindowStart}
+                                  onChange={(e) => setEditChWindowStart(e.target.value)}
+                                />
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  活跃结束时间 (HH:MM)
+                                </span>
+                                <input
+                                  className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
+                                  value={editChWindowEnd}
+                                  onChange={(e) => setEditChWindowEnd(e.target.value)}
+                                />
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  每日配额 (1–50)
+                                </span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={50}
+                                  className="w-full rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2.5 py-1.5 text-xs outline-none"
+                                  value={editChDailyQuota}
+                                  onChange={(e) => setEditChDailyQuota(e.target.value)}
+                                />
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  最小间隔 / 抖动（分钟）
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="number"
+                                    min={5}
+                                    max={1440}
+                                    className="w-1/2 rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2 py-1.5 text-xs outline-none"
+                                    value={editChMinInterval}
+                                    onChange={(e) => setEditChMinInterval(e.target.value)}
+                                  />
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={180}
+                                    className="w-1/2 rounded-lg border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-2 py-1.5 text-xs outline-none"
+                                    value={editChJitter}
+                                    onChange={(e) => setEditChJitter(e.target.value)}
+                                  />
+                                </div>
+                              </label>
+                            </div>
+                            <div className="flex items-center justify-between pt-1">
+                              <label className="inline-flex items-center gap-2 text-xs text-[var(--ghostops-ink-sub)] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={editChEnabled}
+                                  onChange={(e) => setEditChEnabled(e.target.checked)}
+                                />
+                                <span>启用该渠道</span>
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingChannelId(null)}
+                                  className="rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-200/60"
+                                >
+                                  取消
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSaveEditChannel(ch.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  保存
+                                </button>
+                              </div>
+                            </div>
                           </div>
-                          <select
-                            className="rounded-full bg-[var(--ghostops-pill)] px-3 py-1 text-xs font-semibold text-primary outline-none"
-                            value={ch.runMode ?? 'approve'}
-                            onChange={(e) =>
-                              void handleUpdateChannel(ch.id, {
-                                runMode: e.target.value as 'draft' | 'approve' | 'auto',
-                              })
-                            }
-                          >
-                            <option value="draft">仅草稿</option>
-                            <option value="approve">需审批</option>
-                            <option value="auto">全自动</option>
-                          </select>
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ghostops-ink-muted)]">
-                          <span>
-                            活跃窗口 {ch.activeWindowStart ?? '09:30'}–{ch.activeWindowEnd ?? '23:30'}{' '}
-                            · 最小间隔 {ch.minIntervalMinutes ?? 90} 分钟
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <span>每日配额</span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleUpdateChannel(ch.id, {
-                                  dailyQuota: Math.max(1, quota - 1),
-                                })
-                              }
-                              className="h-6 w-6 rounded border border-[var(--ghostops-border)] text-[var(--ghostops-ink-sub)] hover:bg-[var(--ghostops-surface)]"
-                            >
-                              -
-                            </button>
-                            <span className="w-5 text-center font-semibold text-[var(--ghostops-ink)]">
-                              {quota}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void handleUpdateChannel(ch.id, {
-                                  dailyQuota: Math.min(20, quota + 1),
-                                })
-                              }
-                              className="h-6 w-6 rounded border border-[var(--ghostops-border)] text-[var(--ghostops-ink-sub)] hover:bg-[var(--ghostops-surface)]"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
+                        ) : (
+                          <>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
+                                    {ch.name || '未命名渠道'}
+                                  </p>
+                                  {ch.enabled === false ? (
+                                    <span className="rounded bg-slate-500/15 px-1.5 py-0.5 text-[10px] text-slate-400">
+                                      已停用
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
+                                  {String(ch.platform ?? 'x').toUpperCase()} ·{' '}
+                                  {ch.handle || '@channel'}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditChannel(ch)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--ghostops-border)] px-2.5 py-1 text-xs font-medium text-[var(--ghostops-ink-sub)] hover:border-primary/40 hover:text-primary transition"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  编辑
+                                </button>
+                                <select
+                                  className="rounded-full bg-[var(--ghostops-pill)] px-3 py-1 text-xs font-semibold text-primary outline-none"
+                                  value={ch.runMode ?? 'approve'}
+                                  onChange={(e) =>
+                                    void handleUpdateChannel(ch.id, {
+                                      runMode: e.target.value as 'draft' | 'approve' | 'auto',
+                                    })
+                                  }
+                                >
+                                  <option value="draft">仅草稿</option>
+                                  <option value="approve">需审批</option>
+                                  <option value="auto">全自动</option>
+                                </select>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ghostops-ink-muted)]">
+                              <span>
+                                活跃窗口 {ch.activeWindowStart ?? '09:30'}–
+                                {ch.activeWindowEnd ?? '23:30'} · 间隔{' '}
+                                {ch.minIntervalMinutes ?? 90} 分 · 抖动 ±{ch.jitterMinutes ?? 25} 分
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <span>每日配额</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleUpdateChannel(ch.id, {
+                                      dailyQuota: Math.max(1, quota - 1),
+                                    })
+                                  }
+                                  className="h-6 w-6 rounded border border-[var(--ghostops-border)] text-[var(--ghostops-ink-sub)] hover:bg-[var(--ghostops-surface)]"
+                                >
+                                  -
+                                </button>
+                                <span className="w-5 text-center font-semibold text-[var(--ghostops-ink)]">
+                                  {quota}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleUpdateChannel(ch.id, {
+                                      dailyQuota: Math.min(20, quota + 1),
+                                    })
+                                  }
+                                  className="h-6 w-6 rounded border border-[var(--ghostops-border)] text-[var(--ghostops-ink-sub)] hover:bg-[var(--ghostops-surface)]"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                          </>
+                        )}
                       </div>
                     );
                   })
@@ -1266,49 +1815,190 @@ export function GhostOpsPage() {
                       typeof cfg.minHeatScore === 'number' && cfg.minHeatScore > 0
                         ? cfg.minHeatScore
                         : null;
+                    const isEditing = editingSourceId === src.id;
+                    const editSrcMeta = SOURCE_FORM_META[editSrcPlatform];
                     return (
                       <div
                         key={src.id ?? idx}
-                        className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] flex items-center justify-between gap-4"
+                        className="rounded-xl border border-[var(--ghostops-border-soft)] bg-[var(--ghostops-row)] px-5 py-3.5 shadow-[0_3px_14px_-8px_rgba(15,23,42,0.08)] space-y-3"
                       >
-                        <div className="min-w-0 space-y-1.5">
-                          <div>
-                            <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
-                              {src.name || '未命名采集源'}
-                            </p>
-                            <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
-                              {src.platform ?? 'rss'} · {src.identifier ?? ''}
-                              {minHeat ? ` · 最低热度 ${minHeat}` : ''}
-                            </p>
-                          </div>
-                          {kws.length > 0 || exKws.length > 0 ? (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {kws.map((kw) => (
-                                <span
-                                  key={`kw-${kw}`}
-                                  className="rounded-md bg-[var(--ghostops-pill)] px-2 py-0.5 text-[11px] font-medium text-primary"
-                                >
-                                  关键词: {kw}
+                        {isEditing ? (
+                          <div className="space-y-3">
+                            <div className="grid gap-3 md:grid-cols-4">
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  采集平台
                                 </span>
-                              ))}
-                              {exKws.map((kw) => (
-                                <span
-                                  key={`ex-${kw}`}
-                                  className="rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-[#F27474]"
+                                <select
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  value={editSrcPlatform}
+                                  onChange={(e) => {
+                                    const next = e.target.value as
+                                      | 'telegram'
+                                      | 'xiaohongshu'
+                                      | 'rss';
+                                    setEditSrcPlatform(next);
+                                    if (next !== 'telegram') setEditSrcMinHeat('');
+                                  }}
                                 >
-                                  排除: {kw}
+                                  <option value="telegram">Telegram 频道 + 关键词</option>
+                                  <option value="rss">RSS / Atom 订阅</option>
+                                  <option value="xiaohongshu">小红书 (RSSHub)</option>
+                                </select>
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  {editSrcMeta.nameLabel}
                                 </span>
-                              ))}
+                                <input
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  placeholder={editSrcMeta.namePlaceholder}
+                                  value={editSrcName}
+                                  onChange={(e) => setEditSrcName(e.target.value)}
+                                />
+                              </label>
+                              <label className="space-y-1 md:col-span-2">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  {editSrcMeta.idLabel}
+                                </span>
+                                <input
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  placeholder={editSrcMeta.idPlaceholder}
+                                  value={editSrcIdentifier}
+                                  onChange={(e) => setEditSrcIdentifier(e.target.value)}
+                                />
+                              </label>
                             </div>
-                          ) : null}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void handleCollectSource(src.id)}
-                          className="shrink-0 rounded-lg border border-primary/35 px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
-                        >
-                          立即采集
-                        </button>
+                            <div className="grid gap-3 md:grid-cols-4">
+                              <label className="space-y-1 md:col-span-2">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  {editSrcMeta.kwLabel}
+                                </span>
+                                <input
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  placeholder={editSrcMeta.kwPlaceholder}
+                                  value={editSrcKeywords}
+                                  onChange={(e) => setEditSrcKeywords(e.target.value)}
+                                />
+                              </label>
+                              <label className="space-y-1">
+                                <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                  排除词（可选）
+                                </span>
+                                <input
+                                  className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                  placeholder={editSrcMeta.excludePlaceholder}
+                                  value={editSrcExcludeKeywords}
+                                  onChange={(e) => setEditSrcExcludeKeywords(e.target.value)}
+                                />
+                              </label>
+                              {editSrcPlatform === 'telegram' ? (
+                                <label className="space-y-1">
+                                  <span className="block text-[11px] font-medium text-[var(--ghostops-ink-muted)]">
+                                    最低热度分（可选）
+                                  </span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    className="w-full rounded-xl border border-[var(--ghostops-border)] bg-[var(--ghostops-surface)] text-[var(--ghostops-ink)] px-3 py-2 text-xs outline-none"
+                                    placeholder="默认 0"
+                                    value={editSrcMinHeat}
+                                    onChange={(e) => setEditSrcMinHeat(e.target.value)}
+                                  />
+                                </label>
+                              ) : (
+                                <div className="flex items-end pb-2 text-[11px] text-[var(--ghostops-ink-muted)]">
+                                  命中任意关键词即入池
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex items-center justify-between pt-1">
+                              <label className="inline-flex items-center gap-2 text-xs text-[var(--ghostops-ink-sub)] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={editSrcEnabled}
+                                  onChange={(e) => setEditSrcEnabled(e.target.checked)}
+                                />
+                                <span>启用自动采集</span>
+                              </label>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingSourceId(null)}
+                                  className="rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-200/60"
+                                >
+                                  取消
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSaveEditSource(src.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  保存
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="min-w-0 space-y-1.5">
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <p className="text-sm font-semibold text-[var(--ghostops-ink)] truncate">
+                                    {src.name || '未命名采集源'}
+                                  </p>
+                                  {src.enabled === false ? (
+                                    <span className="rounded bg-slate-500/15 px-1.5 py-0.5 text-[10px] text-slate-400">
+                                      已停用
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <p className="text-xs text-[var(--ghostops-ink-muted)] truncate">
+                                  {src.platform ?? 'rss'} · {src.identifier ?? ''}
+                                  {minHeat ? ` · 最低热度 ${minHeat}` : ''}
+                                </p>
+                              </div>
+                              {kws.length > 0 || exKws.length > 0 ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {kws.map((kw) => (
+                                    <span
+                                      key={`kw-${kw}`}
+                                      className="rounded-md bg-[var(--ghostops-pill)] px-2 py-0.5 text-[11px] font-medium text-primary"
+                                    >
+                                      关键词: {kw}
+                                    </span>
+                                  ))}
+                                  {exKws.map((kw) => (
+                                    <span
+                                      key={`ex-${kw}`}
+                                      className="rounded-md bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-[#F27474]"
+                                    >
+                                      排除: {kw}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditSource(src)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-[var(--ghostops-border)] px-3 py-1.5 text-xs font-medium text-[var(--ghostops-ink-sub)] hover:border-primary/40 hover:text-primary transition"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                编辑
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleCollectSource(src.id)}
+                                className="rounded-lg border border-primary/35 px-3.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/15"
+                              >
+                                立即采集
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })

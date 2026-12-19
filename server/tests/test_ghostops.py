@@ -208,3 +208,57 @@ def test_collector_keyword_normalization_and_filtering():
     matched = filter_materials_by_keywords(items, keywords=kws, exclude_keywords=["广告"])
     assert len(matched) == 1
     assert "框架发布" in matched[0].raw_text
+
+
+@pytest.mark.django_db
+def test_ghostops_edit_endpoints(client, member_token):
+    auth = {"HTTP_AUTHORIZATION": f"Bearer {member_token}"}
+
+    src_res = client.post(
+        "/api/v1/ghostops/sources",
+        {
+            "name": "TG Source",
+            "platform": "telegram",
+            "identifier": "@demo_chan",
+            "configJson": {"keywords": ["AI"]},
+        },
+        format="json",
+        **auth,
+    )
+    assert src_res.status_code == 201
+    src_id = src_res.json()["data"]["id"]
+
+    src_patch = client.patch(
+        f"/api/v1/ghostops/sources/{src_id}",
+        {
+            "name": "TG Source Updated",
+            "enabled": False,
+            "configJson": {"keywords": ["AI", "Agent"], "minHeatScore": 80},
+        },
+        format="json",
+        **auth,
+    )
+    assert src_patch.status_code == 200
+    assert src_patch.json()["data"]["name"] == "TG Source Updated"
+    assert src_patch.json()["data"]["enabled"] is False
+    assert src_patch.json()["data"]["configJson"]["keywords"] == ["AI", "Agent"]
+
+    mat_res = client.post(
+        "/api/v1/ghostops/materials",
+        {"sourcePlatform": "rss", "rawText": "原始素材内容", "heatScore": 50},
+        format="json",
+        **auth,
+    )
+    assert mat_res.status_code == 201
+    mat_id = mat_res.json()["data"]["id"]
+
+    mat_patch = client.patch(
+        f"/api/v1/ghostops/materials/{mat_id}",
+        {"rawText": "修改后的素材内容", "heatScore": 95, "status": "ignored"},
+        format="json",
+        **auth,
+    )
+    assert mat_patch.status_code == 200
+    assert mat_patch.json()["data"]["rawText"] == "修改后的素材内容"
+    assert mat_patch.json()["data"]["heatScore"] == 95.0
+    assert mat_patch.json()["data"]["status"] == "ignored"

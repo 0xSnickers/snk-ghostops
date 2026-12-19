@@ -1,6 +1,7 @@
 """Core business logic orchestration for GhostOps."""
 
 import uuid
+from datetime import timedelta
 
 from django.utils import timezone
 
@@ -71,6 +72,31 @@ def create_source(data: dict) -> SourceConfig:
     return source
 
 
+def update_source(source_id: uuid.UUID, changes: dict) -> SourceConfig:
+    source = SourceConfig.objects.filter(id=source_id).first()
+    if source is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Source config not found")
+    field_map = {
+        "name": "name",
+        "platform": "platform",
+        "sourceType": "source_type",
+        "identifier": "identifier",
+        "enabled": "enabled",
+        "configJson": "config_json",
+    }
+    for api_key, model_key in field_map.items():
+        if api_key in changes:
+            setattr(source, model_key, changes[api_key])
+    source.save()
+    _log(
+        "source.update",
+        target_type="source",
+        target_id=source.id,
+        detail={"platform": source.platform, "enabled": source.enabled},
+    )
+    return source
+
+
 def list_materials(
     page: int, limit: int, status: str = "", platform: str = ""
 ) -> tuple[list[Material], int]:
@@ -108,6 +134,39 @@ def create_material(data: dict) -> Material:
     return material
 
 
+def update_material(material_id: uuid.UUID, changes: dict) -> Material:
+    material = Material.objects.filter(id=material_id).first()
+    if material is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Material not found")
+    next_platform = changes.get("sourcePlatform", material.source_platform)
+    next_url = changes.get("sourceUrl", material.source_url)
+    next_text = changes.get("rawText", material.raw_text)
+    next_fp = compute_material_fingerprint(next_platform, next_url, next_text)
+    if next_fp != material.fingerprint:
+        if Material.objects.filter(fingerprint=next_fp).exclude(id=material.id).exists():
+            raise AppError.conflict("DUPLICATE_MATERIAL", "Duplicate material already ingested")
+        material.fingerprint = next_fp
+    field_map = {
+        "sourcePlatform": "source_platform",
+        "sourceUrl": "source_url",
+        "rawText": "raw_text",
+        "mediaUrls": "media_urls",
+        "heatScore": "heat_score",
+        "status": "status",
+    }
+    for api_key, model_key in field_map.items():
+        if api_key in changes:
+            setattr(material, model_key, changes[api_key])
+    material.save()
+    _log(
+        "material.update",
+        target_type="material",
+        target_id=material.id,
+        detail={"platform": material.source_platform, "status": material.status},
+    )
+    return material
+
+
 def list_styles() -> list[StyleProfile]:
     return list(StyleProfile.objects.all())
 
@@ -121,6 +180,24 @@ def create_style(data: dict) -> StyleProfile:
         forbidden_tags=data.get("forbiddenTags", True),
         is_active=data.get("isActive", True),
     )
+    return style
+
+
+def update_style(style_id: uuid.UUID, changes: dict) -> StyleProfile:
+    style = StyleProfile.objects.filter(id=style_id).first()
+    if style is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Style profile not found")
+    field_map = {
+        "name": "name",
+        "targetPlatform": "target_platform",
+        "systemPrompt": "system_prompt",
+        "forbiddenTags": "forbidden_tags",
+        "isActive": "is_active",
+    }
+    for api_key, model_key in field_map.items():
+        if api_key in changes:
+            setattr(style, model_key, changes[api_key])
+    style.save()
     return style
 
 
@@ -150,6 +227,7 @@ def update_channel(channel_id: uuid.UUID, changes: dict) -> ChannelAccount:
         raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Channel not found")
     field_map = {
         "name": "name",
+        "platform": "platform",
         "handle": "handle",
         "runMode": "run_mode",
         "dailyQuota": "daily_quota",
@@ -423,9 +501,9 @@ def seed_defaults() -> dict:
     )
     x_channel, _ = ChannelAccount.objects.get_or_create(
         platform="x",
-        handle="@your_x_handle",
+        handle="@snk_ai_ops",
         defaults={
-            "name": "X 主账号",
+            "name": "X 主账号 · AI 热点观察",
             "run_mode": "approve",
             "daily_quota": 4,
             "active_window_start": "09:30",
@@ -434,16 +512,231 @@ def seed_defaults() -> dict:
             "jitter_minutes": 25,
         },
     )
-    SourceConfig.objects.get_or_create(
-        platform="telegram",
-        identifier="@example_trending_channel",
+    x_secondary, _ = ChannelAccount.objects.get_or_create(
+        platform="x",
+        handle="@snk_dev_notes",
         defaults={
-            "name": "Telegram 热点频道示例",
-            "source_type": "channel",
-            "enabled": False,
+            "name": "X 副号 · 开源效率笔记",
+            "run_mode": "draft",
+            "daily_quota": 3,
+            "active_window_start": "10:00",
+            "active_window_end": "22:30",
+            "min_interval_minutes": 120,
+            "jitter_minutes": 20,
         },
     )
-    return {"style": x_style.slug, "channel": x_channel.handle}
+
+    tg_source, _ = SourceConfig.objects.get_or_create(
+        platform="telegram",
+        identifier="@ai_news_channel",
+        defaults={
+            "name": "Telegram · AI 热点快讯",
+            "source_type": "channel",
+            "enabled": True,
+            "config_json": {
+                "keywords": ["AI", "Agent", "开源"],
+                "excludeKeywords": ["广告", "抽奖"],
+                "minHeatScore": 50,
+            },
+        },
+    )
+    SourceConfig.objects.get_or_create(
+        platform="rss",
+        identifier="https://hnrss.org/frontpage",
+        defaults={
+            "name": "RSS · Hacker News 精选",
+            "source_type": "feed",
+            "enabled": True,
+            "config_json": {
+                "keywords": ["LLM", "Python", "CLI"],
+                "excludeKeywords": ["Hiring"],
+            },
+        },
+    )
+    SourceConfig.objects.get_or_create(
+        platform="xiaohongshu",
+        identifier="https://rsshub.app/xiaohongshu/user/demo",
+        defaults={
+            "name": "小红书 · 效率工具观察",
+            "source_type": "channel",
+            "enabled": False,
+            "config_json": {
+                "rssUrl": "https://rsshub.app/xiaohongshu/user/demo",
+                "keywords": ["AI工具", "工作流"],
+                "excludeKeywords": ["团购", "广告"],
+            },
+        },
+    )
+
+    seeded_materials: list[Material] = []
+    if Material.objects.count() == 0:
+        demo_materials = [
+            {
+                "source_platform": "telegram",
+                "source_url": "https://t.me/ai_news_channel/1042",
+                "raw_text": (
+                    "越来越多独立开发者改用本地 AI CLI（Claude Code / Codex / Gemini CLI）"
+                    "串联日常内容运营，省掉高昂 API 账单的同时还能复用本地脚本和提示词库。"
+                ),
+                "heat_score": 92.5,
+                "status": "remixed",
+            },
+            {
+                "source_platform": "xiaohongshu",
+                "source_url": "https://www.xiaohongshu.com/explore/demo001",
+                "raw_text": (
+                    "实测把每天刷到的 20 条行业资讯压缩成 3 条高互动短帖：去掉堆砌标签，"
+                    "把结论放在第一行，评论区顺手抛一个低门槛选择题，互动率直接翻倍。"
+                ),
+                "heat_score": 86.0,
+                "status": "remixed",
+            },
+            {
+                "source_platform": "rss",
+                "source_url": "https://news.ycombinator.com/item?id=demo9001",
+                "raw_text": (
+                    "开源项目发布轻量级定时调度器：支持活跃时间窗、随机分钟抖动和"
+                    "防整点发布策略，避免自动化账号被平台识别为机械脚本。"
+                ),
+                "heat_score": 78.0,
+                "status": "pending",
+            },
+            {
+                "source_platform": "telegram",
+                "source_url": "https://t.me/ai_news_channel/1058",
+                "raw_text": (
+                    "2026 年做内容矩阵的核心早就不是日更 50 条搬运，而是「筛选高热原素材"
+                    " + 活人感口语重组 + 手机 Telegram 一键审稿把关」。"
+                ),
+                "heat_score": 81.5,
+                "status": "pending",
+            },
+        ]
+        for item in demo_materials:
+            fp = compute_material_fingerprint(
+                item["source_platform"], item["source_url"], item["raw_text"]
+            )
+            mat, _ = Material.objects.get_or_create(
+                fingerprint=fp,
+                defaults={
+                    "source_platform": item["source_platform"],
+                    "source_url": item["source_url"],
+                    "raw_text": item["raw_text"],
+                    "heat_score": item["heat_score"],
+                    "status": item["status"],
+                },
+            )
+            seeded_materials.append(mat)
+
+    if PostDraft.objects.count() == 0:
+        now = timezone.now()
+        m0 = seeded_materials[0] if len(seeded_materials) > 0 else None
+        m1 = seeded_materials[1] if len(seeded_materials) > 1 else None
+        demo_drafts = [
+            {
+                "material": m0,
+                "channel": x_channel,
+                "main_text": (
+                    "讲真，最近发现一个很省钱的玩法：\n\n"
+                    "别再每个环节都堆高价 API 了，直接用本地 AI CLI 串采集、去重和重组，"
+                    "把人留在最后一步点个通过就行。\n\n"
+                    "自动化最怕的不是慢，是发出来一股机器味。"
+                ),
+                "first_comment_cta": "你们现在主力在用 Claude、Codex 还是 Gemini CLI？",
+                "risk_level": "low",
+                "status": "pending_review",
+                "scheduled_at": None,
+                "published_at": None,
+                "external_post_id": "",
+            },
+            {
+                "material": m1,
+                "channel": x_channel,
+                "main_text": (
+                    "做 X 互动号最容易踩的坑，就是把小红书那套 #标签 整排搬过来。\n\n"
+                    "把结论放第一句，正文不超过 3 段，首评留一个 3 秒能答的问题，"
+                    "互动率反而比硬蹭热点稳得多。"
+                ),
+                "first_comment_cta": "你发帖习惯带标签还是干脆不带？",
+                "risk_level": "low",
+                "status": "scheduled",
+                "scheduled_at": now + timedelta(hours=2, minutes=17),
+                "published_at": None,
+                "external_post_id": "",
+            },
+            {
+                "material": m0,
+                "channel": x_secondary,
+                "main_text": (
+                    "把定时发布避开整点、加上 15~25 分钟随机抖动，"
+                    "看起来是小细节，但长期跑下来账号健康度差一大截。"
+                ),
+                "first_comment_cta": "有兴趣的话我把这套调度参数整理一份出来？",
+                "risk_level": "low",
+                "status": "published",
+                "scheduled_at": now - timedelta(hours=3, minutes=12),
+                "published_at": now - timedelta(hours=3, minutes=11),
+                "external_post_id": "dry_run_demo_001",
+            },
+            {
+                "material": m1,
+                "channel": x_secondary,
+                "main_text": (
+                    "挑素材其实比写文案更重要：\n\n"
+                    "Telegram 频道按关键词筛一遍，再排除广告和抽奖，每天值得聊的也就 3~5 条。"
+                ),
+                "first_comment_cta": "你平时都在哪几个频道蹲热点？",
+                "risk_level": "medium",
+                "status": "draft",
+                "scheduled_at": None,
+                "published_at": None,
+                "external_post_id": "",
+            },
+        ]
+        for d in demo_drafts:
+            PostDraft.objects.create(
+                material=d["material"],
+                channel=d["channel"],
+                style=x_style,
+                main_text=d["main_text"],
+                first_comment_cta=d["first_comment_cta"],
+                media_strategy="text_only",
+                topic_tags=[],
+                risk_level=d["risk_level"],
+                risk_reason="示例演示数据" if d["risk_level"] == "medium" else "",
+                cli_provider="mock",
+                status=d["status"],
+                scheduled_at=d["scheduled_at"],
+                published_at=d["published_at"],
+                external_post_id=d["external_post_id"],
+            )
+
+    if RunLog.objects.count() == 0:
+        _log(
+            "source.collect",
+            target_type="source",
+            target_id=tg_source.id,
+            detail={"platform": "telegram", "keywords": ["AI", "Agent", "开源"], "created": 2},
+        )
+        _log(
+            "draft.remix",
+            target_type="channel",
+            target_id=x_channel.id,
+            detail={"provider": "mock", "riskLevel": "low"},
+        )
+        _log(
+            "draft.publish",
+            target_type="channel",
+            target_id=x_secondary.id,
+            detail={"mode": "dry_run", "externalPostId": "dry_run_demo_001"},
+        )
+
+    return {
+        "style": x_style.slug,
+        "channels": [x_channel.handle, x_secondary.handle],
+        "materialsCount": Material.objects.count(),
+        "draftsCount": PostDraft.objects.count(),
+    }
 
 
 def collect_source_into_pool(source_id: uuid.UUID) -> dict:

@@ -41,6 +41,17 @@ class CreateSourceConfigSerializer(serializers.Serializer):
     configJson = serializers.JSONField(required=False, default=dict)
 
 
+class UpdateSourceConfigSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=100, required=False)
+    platform = serializers.ChoiceField(
+        choices=["telegram", "xiaohongshu", "x", "rss", "manual"], required=False
+    )
+    sourceType = serializers.CharField(max_length=40, required=False)
+    identifier = serializers.CharField(max_length=255, required=False)
+    enabled = serializers.BooleanField(required=False)
+    configJson = serializers.JSONField(required=False)
+
+
 class MaterialSerializer(serializers.ModelSerializer):
     sourcePlatform = serializers.CharField(source="source_platform")
     sourceUrl = serializers.CharField(source="source_url")
@@ -75,6 +86,15 @@ class CreateMaterialSerializer(serializers.Serializer):
         child=serializers.CharField(max_length=1024), required=False, default=list
     )
     heatScore = serializers.FloatField(required=False, default=0.0, min_value=0.0)
+
+
+class UpdateMaterialSerializer(serializers.Serializer):
+    sourcePlatform = serializers.CharField(max_length=32, required=False)
+    sourceUrl = serializers.CharField(max_length=1024, required=False, allow_blank=True)
+    rawText = serializers.CharField(required=False)
+    mediaUrls = serializers.ListField(child=serializers.CharField(max_length=1024), required=False)
+    heatScore = serializers.FloatField(required=False, min_value=0.0)
+    status = serializers.ChoiceField(choices=["pending", "remixed", "ignored"], required=False)
 
 
 class RemixRequestSerializer(serializers.Serializer):
@@ -115,6 +135,14 @@ class CreateStyleProfileSerializer(serializers.Serializer):
     systemPrompt = serializers.CharField()
     forbiddenTags = serializers.BooleanField(required=False, default=True)
     isActive = serializers.BooleanField(required=False, default=True)
+
+
+class UpdateStyleProfileSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=100, required=False)
+    targetPlatform = serializers.CharField(max_length=32, required=False)
+    systemPrompt = serializers.CharField(required=False)
+    forbiddenTags = serializers.BooleanField(required=False)
+    isActive = serializers.BooleanField(required=False)
 
 
 class ChannelAccountSerializer(serializers.ModelSerializer):
@@ -165,6 +193,7 @@ class CreateChannelAccountSerializer(serializers.Serializer):
 
 class UpdateChannelAccountSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=100, required=False)
+    platform = serializers.CharField(max_length=32, required=False)
     handle = serializers.CharField(max_length=120, required=False)
     runMode = serializers.ChoiceField(choices=["draft", "approve", "auto"], required=False)
     dailyQuota = serializers.IntegerField(min_value=1, max_value=50, required=False)
@@ -228,6 +257,12 @@ class UpdateDraftSerializer(serializers.Serializer):
 
 class ApproveDraftSerializer(serializers.Serializer):
     schedule = serializers.BooleanField(required=False, default=True)
+
+
+class ReremixDraftSerializer(serializers.Serializer):
+    cliProvider = serializers.ChoiceField(
+        choices=["mock", "claude", "codex", "gemini"], required=False, allow_null=True, default=None
+    )
 
 
 class PublishDraftSerializer(serializers.Serializer):

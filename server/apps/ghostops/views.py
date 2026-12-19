@@ -21,11 +21,15 @@ from .serializers import (
     PostDraftSerializer,
     PublishDraftSerializer,
     RemixRequestSerializer,
+    ReremixDraftSerializer,
     RunLogSerializer,
     SourceConfigSerializer,
     StyleProfileSerializer,
     UpdateChannelAccountSerializer,
     UpdateDraftSerializer,
+    UpdateMaterialSerializer,
+    UpdateSourceConfigSerializer,
+    UpdateStyleProfileSerializer,
 )
 
 
@@ -60,6 +64,16 @@ class SourceListView(APIView):
         return ok(SourceConfigSerializer(source).data, status=201)
 
 
+class SourceDetailView(APIView):
+    permission_classes = [AllowAny]
+
+    def patch(self, request, source_id: str):
+        source = services.update_source(
+            _parse_id(source_id), _validated(UpdateSourceConfigSerializer, request.data)
+        )
+        return ok(SourceConfigSerializer(source).data)
+
+
 class MaterialListView(APIView):
     permission_classes = [AllowAny]
 
@@ -77,6 +91,16 @@ class MaterialListView(APIView):
     def post(self, request):
         material = services.create_material(_validated(CreateMaterialSerializer, request.data))
         return ok(MaterialSerializer(material).data, status=201)
+
+
+class MaterialDetailView(APIView):
+    permission_classes = [AllowAny]
+
+    def patch(self, request, material_id: str):
+        material = services.update_material(
+            _parse_id(material_id), _validated(UpdateMaterialSerializer, request.data)
+        )
+        return ok(MaterialSerializer(material).data)
 
 
 class MaterialRemixView(APIView):
@@ -102,6 +126,16 @@ class StyleListView(APIView):
     def post(self, request):
         style = services.create_style(_validated(CreateStyleProfileSerializer, request.data))
         return ok(StyleProfileSerializer(style).data, status=201)
+
+
+class StyleDetailView(APIView):
+    permission_classes = [AllowAny]
+
+    def patch(self, request, style_id: str):
+        style = services.update_style(
+            _parse_id(style_id), _validated(UpdateStyleProfileSerializer, request.data)
+        )
+        return ok(StyleProfileSerializer(style).data)
 
 
 class ChannelListView(APIView):
@@ -215,8 +249,6 @@ class DraftReremixView(APIView):
     permission_classes = [AllowAny]
 
     def post(self, request, draft_id: str):
-        provider = (
-            (request.data or {}).get("cliProvider") if isinstance(request.data, dict) else None
-        )
-        draft = services.reremix_draft(_parse_id(draft_id), cli_provider=provider)
+        payload = _validated(ReremixDraftSerializer, request.data or {})
+        draft = services.reremix_draft(_parse_id(draft_id), cli_provider=payload.get("cliProvider"))
         return ok(PostDraftSerializer(draft).data)

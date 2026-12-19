@@ -146,8 +146,14 @@ class Command(BaseCommand):
                     "callbacks": 0,
                     "published": 0,
                 }
-                for res in services.collect_all_enabled_sources():
-                    summary["collected"] += res.get("created", 0)
+                from apps.ghostops.models import SourceConfig
+
+                for src in SourceConfig.objects.filter(enabled=True):
+                    try:
+                        res = services.collect_source_into_pool(src.id)
+                        summary["collected"] += res.get("created", 0)
+                    except Exception as exc:
+                        self.stderr.write(f"collect skipped {src.id}: {exc}")
                 default_channel = ChannelAccount.objects.filter(enabled=True).first()
                 if default_channel:
                     pending_mats = list(Material.objects.filter(status="pending")[:remix_limit])
