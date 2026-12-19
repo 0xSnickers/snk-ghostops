@@ -139,3 +139,22 @@ def test_parse_rss_xml_and_media_cmd():
     assert cmd[0] == "ffmpeg"
     assert "-map_metadata" in cmd
     assert "-1" in cmd
+
+
+def test_tg_bot_card_and_callback():
+    from apps.ghostops.tg_bot import build_approval_card_payload, parse_callback_action
+
+    card = build_approval_card_payload(
+        chat_id="12345",
+        draft_id="abc-123",
+        platform="x",
+        handle="@demo",
+        main_text="测试推文正文",
+        first_comment_cta="你怎么看？",
+        risk_level="low",
+    )
+    assert card["chat_id"] == "12345"
+    assert card["reply_markup"]["inline_keyboard"][0][0]["callback_data"] == "approve:abc-123"
+    assert parse_callback_action("approve:abc-123") == ("approve", "abc-123")
+    assert parse_callback_action("reject:xyz-789") == ("reject", "xyz-789")
+    assert parse_callback_action("unknown:1") is None

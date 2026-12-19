@@ -40,6 +40,10 @@ class Command(BaseCommand):
         collect_p = subparsers.add_parser("collect", help="Collect items from configured sources.")
         collect_p.add_argument("--source", default=None, help="SourceConfig UUID")
         collect_p.add_argument("--all", action="store_true", help="Collect all enabled sources")
+        notify_p = subparsers.add_parser("notify-pending", help="Send pending drafts to Telegram Bot.")
+        notify_p.add_argument("--limit", type=int, default=10)
+        poll_p = subparsers.add_parser("poll-bot", help="Poll Telegram Bot approve/reject callbacks.")
+        poll_p.add_argument("--offset", type=int, default=None)
         subparsers.add_parser("run-due", help="Execute due scheduled drafts in dry_run mode.")
 
     def handle(self, *args, **options):
@@ -88,6 +92,12 @@ class Command(BaseCommand):
             else:
                 raise ValueError("Specify --source <uuid> or --all")
             self.stdout.write(json.dumps(results, ensure_ascii=False, indent=2))
+        elif cmd == "notify-pending":
+            res = services.notify_pending_drafts(limit=options["limit"])
+            self.stdout.write(json.dumps(res, ensure_ascii=False))
+        elif cmd == "poll-bot":
+            res = services.process_telegram_bot_callbacks(offset=options["offset"])
+            self.stdout.write(json.dumps(res, ensure_ascii=False))
         elif cmd == "run-due":
             published = services.run_due_scheduled(mode="dry_run")
             self.stdout.write(json.dumps({"publishedCount": len(published)}, ensure_ascii=False))

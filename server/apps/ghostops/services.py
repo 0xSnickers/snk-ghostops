@@ -19,6 +19,7 @@ from .collectors import collect_from_source
 from .publishers import publish_draft as run_publisher
 from .remix import remix_material as run_remix
 from .scheduler import compute_next_slot
+from . import tg_bot
 
 
 def _log(action: str, status: str = "ok", target_type: str = "", target_id: str = "", detail: dict | None = None):
@@ -446,3 +447,54 @@ def collect_all_enabled_sources() -> list[dict]:
     for source in SourceConfig.objects.filter(enabled=True):
         results.append(collect_source_into_pool(source.id))
     return results
+
+
+def notify_pending_drafts(limit: int = 10) -> dict:
+    """Push pending_review drafts to Telegram Bot as interactive approval cards."""
+    drafts = list(
+        PostDraft.objects.select_related("channel").filter(status="pending_review")[: max(1, limit)]
+    )
+    sent = 0
+    for draft in drafts:
+        tg_bot.send_approval_card(
+            draft_id=str(draft.id),
+            platform=draft.channel.platform,
+            handle=draft.channel.handle,
+            main_text=draft.main_text,
+            first_comment_cta=draft.first_comment_cta,
+            risk_level=draft.risk_level,
+        )
+        sent += 1
+    _log("tg_bot.notify_pending", detail={"sent": sent})
+    return {"sent": sent}
+
+
+def process_telegram_bot_callbacks(offset: int | None = None) -> dict:
+    """Poll Telegram Bot callback queries and approve/reject corresponding drafts."""
+    updates = tg_bot.fetch_updates(offset=offset)
+    processed = 0
+    last_update_id = offset
+    for update in updates:
+        update_id = update.get("update_id")
+        if isinstance(update_id, int):
+            last_update_id = update_id + 1
+        cb = update.get("callback_query")
+        if not cb:
+            continue
+        parsed = tg_bot.parse_callback_action(cb.get("data", ""))
+        if not parsed:
+            continue
+        action, raw_id = parsed
+        try:
+            draft_uuid = uuid.UUID(raw_id)
+            if action == "approve":
+                draft = approve_draft(draft_uuid, schedule=True)
+                msg = f"已通过并排期: {draft.scheduled_at.isoformat() if draft.scheduled_at else 'ok'}"
+            else:
+                reject_draft(draft_uuid)
+                msg = "已驳回该草稿"
+            tg_bot.answer_callback_query(str(cb["id"]), msg)
+            processed += 1
+        except Exception as exc:
+            _log("tg_bot.callback", status="error", detail={"error": str(exc), "draftId": raw_id})
+    return {"processed": processed, "nextOffset": last_update_id}

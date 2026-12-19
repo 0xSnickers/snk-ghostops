@@ -1,6 +1,11 @@
 """Pluggable publisher adapters for social channels (safe dry-run default)."""
 
 from dataclasses import dataclass
+import json
+import os
+import random
+import time
+import urllib.request
 import uuid
 
 
@@ -12,6 +17,27 @@ class PublishResult:
     detail: str = ""
 
 
+def _post_x_v2_tweet(text: str, user_token: str, reply_to_id: str | None = None) -> str:
+    payload: dict = {"text": text}
+    if reply_to_id:
+        payload["reply"] = {"in_reply_to_tweet_id": reply_to_id}
+    req = urllib.request.Request(
+        "https://api.x.com/2/tweets",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {user_token}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    tweet_id = str(data.get("data", {}).get("id", "")).strip()
+    if not tweet_id:
+        raise RuntimeError(f"Unexpected X API v2 response: {data}")
+    return tweet_id
+
+
 def publish_draft(
     *,
     platform: str,
@@ -20,6 +46,7 @@ def publish_draft(
     first_comment_cta: str = "",
     media_paths: list[str] | None = None,
     mode: str = "dry_run",
+    cta_delay_range: tuple[int, int] = (20, 90),
 ) -> PublishResult:
     """Publish a draft via the selected mode. Defaults to dry_run to protect real accounts."""
     if mode == "dry_run":
@@ -31,6 +58,24 @@ def publish_draft(
             detail += f", media={len(media_paths)}"
         return PublishResult(success=True, external_post_id=fake_id, mode="dry_run", detail=detail)
 
+    if mode == "live" and platform == "x":
+        user_token = os.getenv("X_OAUTH2_USER_TOKEN", "").strip()
+        if not user_token:
+            return PublishResult(
+                success=False,
+                mode="live",
+                detail="X_OAUTH2_USER_TOKEN is missing in .env; refusing live publish.",
+            )
+        tweet_id = _post_x_v2_tweet(main_text, user_token)
+        detail = f"[live] Published tweet {tweet_id} to {handle}"
+        if first_comment_cta.strip():
+            lo, hi = cta_delay_range
+            if hi > 0:
+                time.sleep(random.randint(max(0, lo), max(lo, hi)))
+            reply_id = _post_x_v2_tweet(first_comment_cta.strip(), user_token, reply_to_id=tweet_id)
+            detail += f", first_comment_id={reply_id}"
+        return PublishResult(success=True, external_post_id=tweet_id, mode="live", detail=detail)
+
     raise NotImplementedError(
-        f"Live publisher for platform '{platform}' is not configured yet. Use mode='dry_run' in Phase 1."
+        f"Live publisher for platform '{platform}' is not configured yet. Use mode='dry_run' for testing."
     )
