@@ -186,3 +186,12 @@ class SourceCollectView(APIView):
 
     def post(self, request, source_id: str):
         return ok(services.collect_source_into_pool(_parse_id(source_id)))
+
+
+class DraftReremixView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, draft_id: str):
+        provider = (request.data or {}).get("cliProvider") if isinstance(request.data, dict) else None
+        draft = services.reremix_draft(_parse_id(draft_id), cli_provider=provider)
+        return ok(PostDraftSerializer(draft).data)

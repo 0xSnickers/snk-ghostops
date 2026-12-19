@@ -471,31 +471,109 @@ def notify_pending_drafts(limit: int = 10) -> dict:
 
 
 def process_telegram_bot_callbacks(offset: int | None = None) -> dict:
-    """Poll Telegram Bot callback queries and approve/reject corresponding drafts."""
+    """Poll Telegram Bot callbacks (approve/reremix/reject) and incoming link messages."""
     updates = tg_bot.fetch_updates(offset=offset)
     processed = 0
+    ingested = 0
     last_update_id = offset
     for update in updates:
         update_id = update.get("update_id")
         if isinstance(update_id, int):
             last_update_id = update_id + 1
+
         cb = update.get("callback_query")
-        if not cb:
+        if cb:
+            parsed = tg_bot.parse_callback_action(cb.get("data", ""))
+            if parsed:
+                action, raw_id = parsed
+                try:
+                    draft_uuid = uuid.UUID(raw_id)
+                    if action == "approve":
+                        draft = approve_draft(draft_uuid, schedule=True)
+                        msg = f"已通过并排期: {draft.scheduled_at.isoformat() if draft.scheduled_at else 'ok'}"
+                    elif action == "reremix":
+                        draft = reremix_draft(draft_uuid)
+                        tg_bot.send_approval_card(
+                            draft_id=str(draft.id),
+                            platform=draft.channel.platform,
+                            handle=draft.channel.handle,
+                            main_text=draft.main_text,
+                            first_comment_cta=draft.first_comment_cta,
+                            risk_level=draft.risk_level,
+                        )
+                        msg = "已重新生成一版并推送新卡片"
+                    else:
+                        reject_draft(draft_uuid)
+                        msg = "已驳回该草稿"
+                    tg_bot.answer_callback_query(str(cb["id"]), msg)
+                    processed += 1
+                except Exception as exc:
+                    _log("tg_bot.callback", status="error", detail={"error": str(exc), "draftId": raw_id})
             continue
-        parsed = tg_bot.parse_callback_action(cb.get("data", ""))
-        if not parsed:
-            continue
-        action, raw_id = parsed
-        try:
-            draft_uuid = uuid.UUID(raw_id)
-            if action == "approve":
-                draft = approve_draft(draft_uuid, schedule=True)
-                msg = f"已通过并排期: {draft.scheduled_at.isoformat() if draft.scheduled_at else 'ok'}"
-            else:
-                reject_draft(draft_uuid)
-                msg = "已驳回该草稿"
-            tg_bot.answer_callback_query(str(cb["id"]), msg)
-            processed += 1
-        except Exception as exc:
-            _log("tg_bot.callback", status="error", detail={"error": str(exc), "draftId": raw_id})
-    return {"processed": processed, "nextOffset": last_update_id}
+
+        msg_obj = update.get("message")
+        if msg_obj:
+            parsed_msg = tg_bot.parse_incoming_message(msg_obj)
+            if not parsed_msg:
+                continue
+            try:
+                material = create_material(
+                    {
+                        "sourcePlatform": parsed_msg["sourcePlatform"],
+                        "sourceUrl": parsed_msg["sourceUrl"],
+                        "rawText": parsed_msg["rawText"],
+                        "heatScore": 65.0,
+                    }
+                )
+                ingested += 1
+                if parsed_msg["chatId"]:
+                    tg_bot.send_text_message(
+                        parsed_msg["chatId"],
+                        f"已入素材池 ({material.source_platform})，ID: {str(material.id)[:8]}",
+                    )
+            except AppError as exc:
+                if parsed_msg["chatId"]:
+                    tg_bot.send_text_message(parsed_msg["chatId"], f"未入池：{exc.message}")
+            except Exception as exc:
+                _log("tg_bot.ingest", status="error", detail={"error": str(exc)})
+
+    return {"processed": processed, "ingested": ingested, "nextOffset": last_update_id}
+
+
+def reremix_draft(draft_id: uuid.UUID, cli_provider: str | None = None) -> PostDraft:
+    """Regenerate a draft using its original material (or current main_text) for a fresh angle."""
+    draft = PostDraft.objects.select_related("channel", "material", "style").filter(id=draft_id).first()
+    if draft is None:
+        raise AppError.not_found("GHOSTOPS_RESOURCE_NOT_FOUND", "Draft not found")
+    if draft.status == "published":
+        raise AppError("INVALID_STATE_TRANSITION", "Cannot re-remix a published draft", 400)
+
+    source_text = draft.material.raw_text if draft.material else draft.main_text
+    provider = cli_provider or draft.cli_provider or "mock"
+    style = draft.style
+    try:
+        result = run_remix(
+            raw_text=source_text,
+            platform=draft.channel.platform,
+            style_prompt=(
+                (style.system_prompt if style else "短句换行、自然活人感、有观点反差。")
+                + " 请换一个完全不同的切入角度重新改写。"
+            ),
+            forbidden_tags=style.forbidden_tags if style else (draft.channel.platform == "x"),
+            provider=provider,
+            has_media=bool(draft.media_paths),
+        )
+    except Exception as exc:
+        _log("draft.reremix", status="error", target_type="draft", target_id=draft.id, detail={"error": str(exc)})
+        raise AppError("AI_CLI_FAILED", f"AI CLI failed: {exc}", status=502) from exc
+
+    draft.main_text = result.main_text
+    draft.first_comment_cta = result.first_comment_cta
+    draft.risk_level = result.risk_level
+    draft.risk_reason = result.risk_reason
+    draft.cli_provider = result.provider
+    draft.status = "pending_review"
+    draft.scheduled_at = None
+    draft.save()
+    _log("draft.reremix", target_type="draft", target_id=draft.id, detail={"provider": result.provider})
+    return draft

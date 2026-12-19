@@ -43,6 +43,7 @@
 | PATCH | `/api/v1/ghostops/drafts/:id` | `{ mainText?, firstCommentCta? }` | 编辑草稿正文或首评 |
 | POST | `/api/v1/ghostops/drafts/:id/approve` | `{ schedule?: true }` | 审核通过并可选自动分配随机时间槽 |
 | POST | `/api/v1/ghostops/drafts/:id/reject` | 无 | 驳回/丢弃草稿 |
+| POST | `/api/v1/ghostops/drafts/:id/reremix` | `{ cliProvider? }` | 换一版重写草稿并重置为待审核 |
 | POST | `/api/v1/ghostops/drafts/:id/publish` | `{ mode?: "dry_run" }` | 触发单条发布（默认 `dry_run`） |
 | POST | `/api/v1/ghostops/scheduler/run-due` | 无 | 触发到期排期任务执行 |
 | GET | `/api/v1/ghostops/logs` | `?page=1&limit=20` | 分页查看运行日志 |

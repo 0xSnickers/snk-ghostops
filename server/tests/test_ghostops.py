@@ -159,3 +159,26 @@ def test_tg_bot_card_and_callback():
     assert parse_callback_action("approve:abc-123") == ("approve", "abc-123")
     assert parse_callback_action("reject:xyz-789") == ("reject", "xyz-789")
     assert parse_callback_action("unknown:1") is None
+
+
+def test_tg_bot_reremix_and_incoming_message():
+    from apps.ghostops.tg_bot import parse_callback_action, parse_incoming_message
+
+    assert parse_callback_action("reremix:draft-42") == ("reremix", "draft-42")
+    xhs_msg = {
+        "chat": {"id": 999},
+        "text": "快看这篇笔记 https://www.xiaohongshu.com/explore/123456 很有启发",
+    }
+    parsed = parse_incoming_message(xhs_msg)
+    assert parsed is not None
+    assert parsed["sourcePlatform"] == "xiaohongshu"
+    assert parsed["sourceUrl"] == "https://www.xiaohongshu.com/explore/123456"
+
+    fwd_msg = {
+        "chat": {"id": 999},
+        "forward_from_chat": {"id": -1001, "title": "Tech"},
+        "text": "Telegram 频道转发的快讯",
+    }
+    parsed_fwd = parse_incoming_message(fwd_msg)
+    assert parsed_fwd is not None
+    assert parsed_fwd["sourcePlatform"] == "telegram"

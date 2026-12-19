@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
   ListOrdered,
+  Pencil,
   Plus,
   Radio,
   RefreshCw,
+  RotateCw,
   Rss,
   ScrollText,
   Search,
-  Settings,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -22,6 +24,7 @@ import {
   collectSource,
   createChannel,
   createMaterial,
+  createSource,
   getGhostOpsOverview,
   listChannels,
   listDrafts,
@@ -31,6 +34,9 @@ import {
   publishDraft,
   rejectDraft,
   remixMaterial,
+  reremixDraft,
+  updateChannel,
+  updateDraft,
 } from '@/features/ghostops/api/ghostopsApi';
 import type {
   ChannelAccount,
@@ -45,6 +51,8 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 type NavKey = 'overview' | 'drafts' | 'materials' | 'channels' | 'sources' | 'logs';
 type DraftTab = 'all' | 'pending_review' | 'scheduled' | 'published';
+
+const PAGE_LIMIT = 15;
 
 const NAV_ITEMS: Array<{ key: NavKey; label: string; icon: typeof LayoutGrid }> = [
   { key: 'overview', label: 'Dashboard', icon: LayoutGrid },
@@ -94,9 +102,11 @@ function platformInitials(platform: string): string {
 function formatDate(iso: string | null): string {
   if (!iso) return '未排期';
   const d = new Date(iso);
-  return d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }) +
+  return (
+    d.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' }) +
     ' ' +
-    d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  );
 }
 
 export function GhostOpsPage() {
@@ -108,16 +118,25 @@ export function GhostOpsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
   const [showIngest, setShowIngest] = useState(false);
+  const [showAddSource, setShowAddSource] = useState(false);
 
   const [overview, setOverview] = useState<GhostOpsOverview | null>(null);
   const [channels, setChannels] = useState<ChannelAccount[]>([]);
   const [sources, setSources] = useState<SourceConfig[]>([]);
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
+  const [materialsPage, setMaterialsPage] = useState(1);
+  const [materialsTotalPages, setMaterialsTotalPages] = useState(1);
   const [drafts, setDrafts] = useState<PostDraft[]>([]);
+  const [draftsPage, setDraftsPage] = useState(1);
+  const [draftsTotalPages, setDraftsTotalPages] = useState(1);
   const [logs, setLogs] = useState<RunLog[]>([]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
+  const [editMainText, setEditMainText] = useState('');
+  const [editCta, setEditCta] = useState('');
+
   const [selectedChannelId, setSelectedChannelId] = useState('');
   const [cliProvider, setCliProvider] = useState<'mock' | 'claude' | 'codex' | 'gemini'>('mock');
 
@@ -125,10 +144,16 @@ export function GhostOpsPage() {
   const [sourceUrl, setSourceUrl] = useState('');
   const [rawText, setRawText] = useState('');
 
+  const [newSourceName, setNewSourceName] = useState('');
+  const [newSourcePlatform, setNewSourcePlatform] = useState<'telegram' | 'xiaohongshu' | 'rss'>(
+    'rss',
+  );
+  const [newSourceIdentifier, setNewSourceIdentifier] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (dPage = 1, mPage = 1) => {
     setLoading(true);
     setError(null);
     try {
@@ -136,15 +161,17 @@ export function GhostOpsPage() {
         getGhostOpsOverview(),
         listChannels(),
         listSources(),
-        listMaterials(1, 30),
-        listDrafts(1, 30),
+        listMaterials(mPage, PAGE_LIMIT),
+        listDrafts(dPage, PAGE_LIMIT),
         listLogs(1, 30),
       ]);
       setOverview(ov);
       setChannels(chs);
       setSources(srcs);
       setMaterials(mats.items);
+      setMaterialsTotalPages(Math.max(1, mats.pagination.totalPages));
       setDrafts(drs.items);
+      setDraftsTotalPages(Math.max(1, drs.pagination.totalPages));
       setLogs(lgs.items);
       if (chs.length > 0) {
         setSelectedChannelId((prev) => prev || chs[0].id);
@@ -160,8 +187,8 @@ export function GhostOpsPage() {
   }, []);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    void loadAll(draftsPage, materialsPage);
+  }, [loadAll, draftsPage, materialsPage]);
 
   const filteredDrafts = useMemo(() => {
     return drafts.filter((d) => {
@@ -186,6 +213,8 @@ export function GhostOpsPage() {
     );
   }, [materials, searchQuery]);
 
+  const refresh = () => loadAll(draftsPage, materialsPage);
+
   const handleQuickCreateChannel = async () => {
     setError(null);
     try {
@@ -196,9 +225,46 @@ export function GhostOpsPage() {
         runMode: 'approve',
       });
       setSelectedChannelId(ch.id);
-      await loadAll();
+      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '创建渠道失败');
+    }
+  };
+
+  const handleUpdateChannel = async (
+    channelId: string,
+    patch: { runMode?: 'draft' | 'approve' | 'auto'; dailyQuota?: number },
+  ) => {
+    setError(null);
+    try {
+      await updateChannel(channelId, patch);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '更新渠道配置失败');
+    }
+  };
+
+  const handleAddSource = async () => {
+    if (!newSourceName.trim() || !newSourceIdentifier.trim()) return;
+    setError(null);
+    try {
+      await createSource({
+        name: newSourceName.trim(),
+        platform: newSourcePlatform,
+        sourceType: newSourcePlatform === 'rss' ? 'feed' : 'channel',
+        identifier: newSourceIdentifier.trim(),
+        enabled: true,
+        configJson:
+          newSourcePlatform === 'xiaohongshu' && newSourceIdentifier.startsWith('http')
+            ? { rssUrl: newSourceIdentifier.trim() }
+            : {},
+      });
+      setNewSourceName('');
+      setNewSourceIdentifier('');
+      setShowAddSource(false);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '新增采集源失败');
     }
   };
 
@@ -216,7 +282,7 @@ export function GhostOpsPage() {
       setSourceUrl('');
       setShowIngest(false);
       setActiveNav('materials');
-      await loadAll();
+      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '投喂素材失败');
     }
@@ -235,9 +301,36 @@ export function GhostOpsPage() {
       });
       setSelectedId(created.id);
       setActiveNav('drafts');
-      await loadAll();
+      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'AI CLI 重组失败');
+    }
+  };
+
+  const handleStartEdit = (draft: PostDraft) => {
+    setEditingDraftId(draft.id);
+    setEditMainText(draft.mainText);
+    setEditCta(draft.firstCommentCta);
+  };
+
+  const handleSaveEdit = async (draftId: string) => {
+    setError(null);
+    try {
+      await updateDraft(draftId, { mainText: editMainText, firstCommentCta: editCta });
+      setEditingDraftId(null);
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '保存草稿失败');
+    }
+  };
+
+  const handleReremix = async (draftId: string) => {
+    setError(null);
+    try {
+      await reremixDraft(draftId, { cliProvider });
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '换一版重写失败');
     }
   };
 
@@ -245,7 +338,7 @@ export function GhostOpsPage() {
     setError(null);
     try {
       await approveDraft(draftId, true);
-      await loadAll();
+      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '审批失败');
     }
@@ -255,7 +348,7 @@ export function GhostOpsPage() {
     setError(null);
     try {
       await rejectDraft(draftId);
-      await loadAll();
+      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '驳回失败');
     }
@@ -265,7 +358,7 @@ export function GhostOpsPage() {
     setError(null);
     try {
       await publishDraft(draftId, 'dry_run');
-      await loadAll();
+      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '演练发布失败');
     }
@@ -275,7 +368,7 @@ export function GhostOpsPage() {
     setError(null);
     try {
       await collectSource(sourceId);
-      await loadAll();
+      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : '触发采集失败');
     }
@@ -291,6 +384,18 @@ export function GhostOpsPage() {
     channels: { title: '渠道账号', subtitle: `${channels.length} 个目标平台账号` },
     sources: { title: '采集源', subtitle: `${sources.length} 个热点订阅源` },
     logs: { title: '运行日志', subtitle: `${logs.length} 条最新执行记录` },
+  };
+
+  const activePage = activeNav === 'materials' ? materialsPage : draftsPage;
+  const activeTotalPages = activeNav === 'materials' ? materialsTotalPages : draftsTotalPages;
+  const canPaginate = activeNav === 'drafts' || activeNav === 'materials';
+
+  const changePage = (delta: number) => {
+    if (activeNav === 'materials') {
+      setMaterialsPage((p) => Math.min(materialsTotalPages, Math.max(1, p + delta)));
+    } else if (activeNav === 'drafts') {
+      setDraftsPage((p) => Math.min(draftsTotalPages, Math.max(1, p + delta)));
+    }
   };
 
   return (
@@ -351,7 +456,7 @@ export function GhostOpsPage() {
               <button
                 type="button"
                 title="刷新数据"
-                onClick={() => void loadAll()}
+                onClick={() => void refresh()}
                 className="h-10 w-10 rounded-full flex items-center justify-center text-slate-600 hover:bg-slate-100 transition"
               >
                 <RefreshCw className={`h-[18px] w-[18px] ${loading ? 'animate-spin' : ''}`} />
@@ -387,7 +492,6 @@ export function GhostOpsPage() {
             </div>
           </header>
 
-          {/* Optional Search Bar */}
           {showSearch ? (
             <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2">
               <Search className="h-4 w-4 text-slate-400" />
@@ -419,7 +523,7 @@ export function GhostOpsPage() {
             </div>
           ) : null}
 
-          {/* Toolbar Row (Underline Tabs + Compact Pill Actions) */}
+          {/* Toolbar Row */}
           <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-3">
             {activeNav === 'drafts' ? (
               <div className="flex items-center gap-6">
@@ -481,14 +585,25 @@ export function GhostOpsPage() {
                   ))}
                 </select>
               )}
-              <button
-                type="button"
-                onClick={() => setShowIngest((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B4FFF] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(11,79,255,0.55)] hover:bg-[#0943DD] transition"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>投喂素材</span>
-              </button>
+              {activeNav === 'sources' ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAddSource((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B4FFF] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(11,79,255,0.55)] hover:bg-[#0943DD] transition"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>新增采集源</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowIngest((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B4FFF] px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_20px_-6px_rgba(11,79,255,0.55)] hover:bg-[#0943DD] transition"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>投喂素材</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -539,6 +654,53 @@ export function GhostOpsPage() {
             </div>
           ) : null}
 
+          {/* Collapsible Add Source Drawer */}
+          {showAddSource && activeNav === 'sources' ? (
+            <div className="mt-5 rounded-2xl border border-slate-200 bg-[#F7F9FE] p-4 space-y-3">
+              <div className="grid gap-3 md:grid-cols-4">
+                <input
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none"
+                  placeholder="采集源名称（如：AI 热点频道）"
+                  value={newSourceName}
+                  onChange={(e) => setNewSourceName(e.target.value)}
+                />
+                <select
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none"
+                  value={newSourcePlatform}
+                  onChange={(e) =>
+                    setNewSourcePlatform(e.target.value as 'telegram' | 'xiaohongshu' | 'rss')
+                  }
+                >
+                  <option value="rss">RSS / RSSHub</option>
+                  <option value="telegram">Telegram 频道</option>
+                  <option value="xiaohongshu">小红书 (RSSHub URL)</option>
+                </select>
+                <input
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none md:col-span-2"
+                  placeholder="频道 @username 或 RSS Feed URL"
+                  value={newSourceIdentifier}
+                  onChange={(e) => setNewSourceIdentifier(e.target.value)}
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddSource(false)}
+                  className="rounded-xl px-4 py-2 text-xs font-medium text-slate-500 hover:bg-slate-200/60"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleAddSource()}
+                  className="rounded-xl bg-[#0B4FFF] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0943DD]"
+                >
+                  保存采集源
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           {/* Main Content Body */}
           <div className="mt-5 flex-1">
             {activeNav === 'overview' ? (
@@ -582,6 +744,7 @@ export function GhostOpsPage() {
                     {filteredDrafts.map((draft) => {
                       const isSelected = selectedId === draft.id;
                       const isExpanded = expandedId === draft.id;
+                      const isEditing = editingDraftId === draft.id;
                       const status = STATUS_META[draft.status];
                       return (
                         <div key={draft.id} className="space-y-2">
@@ -682,9 +845,7 @@ export function GhostOpsPage() {
                               <button
                                 type="button"
                                 title="展开详情"
-                                onClick={() =>
-                                  setExpandedId(isExpanded ? null : draft.id)
-                                }
+                                onClick={() => setExpandedId(isExpanded ? null : draft.id)}
                                 className={`h-7 w-7 rounded-full flex items-center justify-center transition ${
                                   isSelected
                                     ? 'hover:bg-white/20 text-white'
@@ -701,30 +862,84 @@ export function GhostOpsPage() {
                           </div>
 
                           {isExpanded ? (
-                            <div className="mx-2 rounded-2xl border border-slate-100 bg-[#F7F9FE] p-4 text-sm text-slate-700 space-y-2.5">
-                              <p className="whitespace-pre-wrap leading-relaxed">
-                                {draft.mainText}
-                              </p>
-                              {draft.firstCommentCta ? (
-                                <p className="text-xs text-slate-500">
-                                  首评 CTA：{draft.firstCommentCta}
-                                </p>
-                              ) : null}
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
-                                <span className="text-xs text-slate-400">
-                                  Provider: {draft.cliProvider}
-                                  {draft.riskReason ? ` · ${draft.riskReason}` : ''}
-                                </span>
-                                {draft.status !== 'published' && draft.status !== 'rejected' ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => void handleReject(draft.id)}
-                                    className="text-xs font-medium text-rose-500 hover:underline"
-                                  >
-                                    驳回此草稿
-                                  </button>
-                                ) : null}
-                              </div>
+                            <div className="mx-2 rounded-2xl border border-slate-100 bg-[#F7F9FE] p-4 text-sm text-slate-700 space-y-3">
+                              {isEditing ? (
+                                <div className="space-y-2.5">
+                                  <textarea
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none"
+                                    rows={4}
+                                    value={editMainText}
+                                    onChange={(e) => setEditMainText(e.target.value)}
+                                  />
+                                  <input
+                                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none"
+                                    placeholder="首评 CTA（可选）"
+                                    value={editCta}
+                                    onChange={(e) => setEditCta(e.target.value)}
+                                  />
+                                  <div className="flex justify-end gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingDraftId(null)}
+                                      className="rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:bg-slate-200/60"
+                                    >
+                                      取消
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleSaveEdit(draft.id)}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-[#0B4FFF] px-3.5 py-1.5 text-xs font-semibold text-white"
+                                    >
+                                      <Check className="h-3.5 w-3.5" />
+                                      保存修改
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <p className="whitespace-pre-wrap leading-relaxed">
+                                    {draft.mainText}
+                                  </p>
+                                  {draft.firstCommentCta ? (
+                                    <p className="text-xs text-slate-500">
+                                      首评 CTA：{draft.firstCommentCta}
+                                    </p>
+                                  ) : null}
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                                    <span className="text-xs text-slate-400">
+                                      Provider: {draft.cliProvider}
+                                      {draft.riskReason ? ` · ${draft.riskReason}` : ''}
+                                    </span>
+                                    {draft.status !== 'published' && draft.status !== 'rejected' ? (
+                                      <div className="flex items-center gap-3">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleStartEdit(draft)}
+                                          className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#0B4FFF]"
+                                        >
+                                          <Pencil className="h-3 w-3" />
+                                          编辑文案
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleReremix(draft.id)}
+                                          className="inline-flex items-center gap-1 text-xs font-medium text-[#0B4FFF] hover:underline"
+                                        >
+                                          <RotateCw className="h-3 w-3" />
+                                          换一版
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleReject(draft.id)}
+                                          className="text-xs font-medium text-rose-500 hover:underline"
+                                        >
+                                          驳回
+                                        </button>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </>
+                              )}
                             </div>
                           ) : null}
                         </div>
@@ -785,23 +1000,63 @@ export function GhostOpsPage() {
                   channels.map((ch) => (
                     <div
                       key={ch.id}
-                      className="rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_4px_18px_-12px_rgba(15,23,42,0.10)] space-y-2"
+                      className="rounded-2xl border border-slate-100 bg-white p-5 shadow-[0_4px_18px_-12px_rgba(15,23,42,0.10)] space-y-3"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-base font-semibold text-[#1E2438]">
-                          {ch.name}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#0B4FFF]/10 px-2.5 py-0.5 text-xs font-semibold text-[#0B4FFF]">
-                          <Settings className="h-3 w-3" />
-                          {ch.runMode}
-                        </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-base font-semibold text-[#1E2438]">{ch.name}</p>
+                          <p className="text-xs text-slate-500">
+                            {ch.platform.toUpperCase()} · {ch.handle}
+                          </p>
+                        </div>
+                        <select
+                          className="rounded-full bg-[#0B4FFF]/10 px-3 py-1 text-xs font-semibold text-[#0B4FFF] outline-none"
+                          value={ch.runMode}
+                          onChange={(e) =>
+                            void handleUpdateChannel(ch.id, {
+                              runMode: e.target.value as 'draft' | 'approve' | 'auto',
+                            })
+                          }
+                        >
+                          <option value="draft">draft (仅草稿)</option>
+                          <option value="approve">approve (人工审)</option>
+                          <option value="auto">auto (低风险自动)</option>
+                        </select>
                       </div>
-                      <p className="text-xs text-slate-500">
-                        {ch.platform.toUpperCase()} · {ch.handle}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        活跃时段 {ch.activeWindowStart}–{ch.activeWindowEnd} · 每日上限 {ch.dailyQuota} 条 · 最小间隔 {ch.minIntervalMinutes}m
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                        <span>
+                          活跃时段 {ch.activeWindowStart}–{ch.activeWindowEnd} · 间隔{' '}
+                          {ch.minIntervalMinutes}m
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span>日配额</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleUpdateChannel(ch.id, {
+                                dailyQuota: Math.max(1, ch.dailyQuota - 1),
+                              })
+                            }
+                            className="h-6 w-6 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
+                          >
+                            -
+                          </button>
+                          <span className="w-5 text-center font-semibold text-slate-700">
+                            {ch.dailyQuota}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleUpdateChannel(ch.id, {
+                                dailyQuota: Math.min(20, ch.dailyQuota + 1),
+                              })
+                            }
+                            className="h-6 w-6 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   ))
                 )}
@@ -812,7 +1067,7 @@ export function GhostOpsPage() {
               <div className="space-y-3">
                 {sources.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-400">
-                    暂无采集源，可在后端运行 `manage.py ghostops seed` 初始化示例。
+                    暂无采集源，点击右上角「新增采集源」添加 RSS 或 Telegram 频道。
                   </div>
                 ) : (
                   sources.map((src) => (
@@ -851,14 +1106,16 @@ export function GhostOpsPage() {
                       key={log.id}
                       className="rounded-xl border border-slate-100 bg-white px-4 py-3 flex items-center justify-between gap-4 text-xs"
                     >
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className={`h-2 w-2 rounded-full ${
+                          className={`h-2 w-2 shrink-0 rounded-full ${
                             log.status === 'ok' ? 'bg-emerald-500' : 'bg-rose-500'
                           }`}
                         />
-                        <span className="font-semibold text-slate-700">{log.action}</span>
-                        <span className="text-slate-400">{JSON.stringify(log.detailJson)}</span>
+                        <span className="font-semibold text-slate-700 shrink-0">{log.action}</span>
+                        <span className="text-slate-400 truncate">
+                          {JSON.stringify(log.detailJson)}
+                        </span>
                       </div>
                       <span className="shrink-0 text-slate-400">{formatDate(log.createdAt)}</span>
                     </div>
@@ -872,16 +1129,34 @@ export function GhostOpsPage() {
           <footer className="mt-8 pt-4 flex items-center justify-between text-xs text-slate-400">
             <span>
               {activeNav === 'drafts'
-                ? `Showing ${filteredDrafts.length} of ${drafts.length}`
+                ? `Showing ${filteredDrafts.length} items · Page ${draftsPage}/${draftsTotalPages}`
                 : activeNav === 'materials'
-                  ? `Showing ${filteredMaterials.length} of ${materials.length}`
+                  ? `Showing ${filteredMaterials.length} items · Page ${materialsPage}/${materialsTotalPages}`
                   : `GhostOps Studio · ${cliProvider}`}
             </span>
-            <div className="flex items-center gap-2">
-              <ChevronLeft className="h-4 w-4 text-slate-300" />
-              <span className="font-semibold text-[#1E2438]">1</span>
-              <ChevronRight className="h-4 w-4 text-slate-300" />
-            </div>
+            {canPaginate ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={activePage <= 1}
+                  onClick={() => changePage(-1)}
+                  className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"
+                >
+                  <ChevronLeft className="h-4 w-4 text-slate-600" />
+                </button>
+                <span className="font-semibold text-[#1E2438]">
+                  {activePage} / {activeTotalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={activePage >= activeTotalPages}
+                  onClick={() => changePage(1)}
+                  className="p-1 rounded hover:bg-slate-100 disabled:opacity-30"
+                >
+                  <ChevronRight className="h-4 w-4 text-slate-600" />
+                </button>
+              </div>
+            ) : null}
           </footer>
         </main>
       </div>
